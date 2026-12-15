@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gesture Strike — 3D Webcam FPS</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!-- Full-screen 3D FPS Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Damage Vignette Flash -->
+    <div id="damage-vignette" class="damage-vignette"></div>
+
+    <!-- Center Crosshair & Hitmarker -->
+    <div id="crosshair" class="crosshair">
+      <div class="ch-line ch-top"></div>
+      <div class="ch-line ch-bottom"></div>
+      <div class="ch-line ch-left"></div>
+      <div class="ch-line ch-right"></div>
+      <div class="ch-dot"></div>
+    </div>
+    <div id="hitmarker" class="hitmarker">
+      <span class="hm-diag hm-1"></span>
+      <span class="hm-diag hm-2"></span>
+    </div>
+
+    <!-- Top-Left Score & Mode -->
+    <div class="hud-top-left">
+      <div class="stat-card">
+        <span class="stat-label">WAVE</span>
+        <span id="hud-wave" class="stat-value">1</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">KILLS</span>
+        <span id="hud-targets" class="stat-value">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">SCORE</span>
+        <span id="hud-score" class="stat-value">0</span>
+      </div>
+      <div id="mode-pill" class="mode-pill">STANDBY</div>
+    </div>
+
+    <!-- Top-Right Quick Controls -->
+    <div class="hud-top-right">
+      <button id="btn-toggle-debug" class="hud-btn" type="button">
+        Keyboard/Mouse Debug: OFF
+      </button>
+      <button id="btn-toggle-mute" class="hud-btn" type="button">
+        SFX: ON
+      </button>
+    </div>
+
+    <!-- Bottom-Left Vitals, Ammo & Gesture State -->
+    <div class="hud-bottom-left">
+      <div class="vitals-box">
+        <div class="vital-row">
+          <span class="vital-label">HP</span>
+          <div class="vital-track"><div id="hp-fill" class="vital-fill hp"></div></div>
+          <span id="hud-hp" class="vital-num">100</span>
+        </div>
+        <div class="vital-row">
+          <span class="vital-label">ARMOR</span>
+          <div class="vital-track"><div id="armor-fill" class="vital-fill armor"></div></div>
+          <span id="hud-armor" class="vital-num">50</span>
+        </div>
+      </div>
+      <div id="reload-bar-wrap" class="reload-bar-wrap hidden">
+        <span class="reload-text">RELOADING...</span>
+        <div class="reload-track">
+          <div id="reload-fill" class="reload-fill"></div>
+        </div>
+      </div>
+      <div class="ammo-box">
+        <span id="hud-ammo" class="ammo-current">30</span>
+        <span class="ammo-sep">/</span>
+        <span id="hud-max-ammo" class="ammo-max">30</span>
+      </div>
+      <div class="gesture-pills">
+        <div class="g-pill">
+          <span class="g-zone">LEFT</span>
+          <span id="hud-left-gesture" class="g-state">NO HAND</span>
+        </div>
+        <div class="g-pill">
+          <span class="g-zone">RIGHT</span>
+          <span id="hud-right-gesture" class="g-state">NO HAND</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right Picture-in-Picture Webcam Overlay -->
+    <div id="pip-container" class="pip-container">
+      <video id="webcam-video" playsinline muted></video>
+      <canvas id="pip-canvas"></canvas>
+      <div id="pip-placeholder" class="pip-placeholder">
+        <span>WEBCAM OFF</span>
+        <small>Enable webcam or use Debug Mode</small>
+      </div>
+    </div>
+
+    <!-- Start / Enable Webcam Overlay -->
+    <div id="start-overlay" class="start-overlay">
+      <div class="start-card">
+        <div class="badge-tag">THREE.JS + MEDIAPIPE HANDS</div>
+        <h1>GESTURE STRIKE</h1>
+        <p class="subtitle">
+          Real-time 3D First-Person Shooter controlled entirely by dual-zone hand gestures.
+        </p>
+
+        <div class="guide-grid">
+          <div class="guide-box">
+            <h3>LEFT ZONE — MOVEMENT</h3>
+            <ul>
+              <li><strong>Open Palm 🖐</strong> — Virtual Analog Joystick (Move)</li>
+              <li><strong>Closed Fist ✊</strong> — Instant Brake (STOP)</li>
+            </ul>
+          </div>
+          <div class="guide-box">
+            <h3>RIGHT ZONE — COMBAT</h3>
+            <ul>
+              <li><strong>Finger Gun 👉</strong> — Smooth Aiming</li>
+              <li><strong>Thumb Drop 👇</strong> — Continuous Fire</li>
+              <li><strong>Two-Finger Gun ✌️</strong> — Iron Sights (ADS)</li>
+              <li><strong>Full Open Hand 🖐</strong> — Reload (1.5s)</li>
+            </ul>
+          </div>
+        </div>
+
+        <div id="status-msg" class="status-msg hidden"></div>
+
+        <div class="start-actions">
+          <button id="btn-start-webcam" class="btn-primary" type="button">
+            Start Game / Enable Webcam
+          </button>
+          <button id="btn-start-debug" class="btn-secondary" type="button">
+            Keyboard / Mouse Debug Mode
+          </button>
+        </div>
+        <p class="hint-text">
+          Debug Mode controls: <strong>Click</strong> to lock mouse, <strong>WASD</strong> move, <strong>LMB</strong> fire, <strong>RMB</strong> ADS, <strong>R</strong> reload.
+        </p>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="start-overlay hidden">
+      <div class="start-card" style="max-width: 440px; text-align: center;">
+        <div class="badge-tag" style="color:#ef4444;border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.15);">MISSION FAILED</div>
+        <h1>KIA — DOWNED</h1>
+        <p class="subtitle">
+          Wave Reached: <strong id="go-wave">1</strong> &nbsp;|&nbsp; Kills: <strong id="go-kills">0</strong> &nbsp;|&nbsp; Score: <strong id="go-score">0</strong>
+        </p>
+        <button id="btn-restart" class="btn-primary" type="button" style="width:100%;">
+          Respawn / Restart Battle
+        </button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
