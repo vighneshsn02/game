@@ -10,17 +10,25 @@ const pipPlaceholder = document.getElementById('pip-placeholder');
 const startOverlay = document.getElementById('start-overlay');
 const gameoverOverlay = document.getElementById('gameover-overlay');
 const btnStartWebcam = document.getElementById('btn-start-webcam');
+const btnStartGamepad = document.getElementById('btn-start-gamepad');
 const btnStartDebug = document.getElementById('btn-start-debug');
+const btnModeBattle = document.getElementById('btn-mode-battle');
+const btnModeTraining = document.getElementById('btn-mode-training');
 const btnRestart = document.getElementById('btn-restart');
+const btnToggleRange = document.getElementById('btn-toggle-range');
 const btnToggleDebug = document.getElementById('btn-toggle-debug');
 const btnToggleMute = document.getElementById('btn-toggle-mute');
 const statusMsg = document.getElementById('status-msg');
 
+const hudWaveLabel = document.getElementById('hud-wave-label');
 const hudWave = document.getElementById('hud-wave');
 const hudScore = document.getElementById('hud-score');
 const hudTargets = document.getElementById('hud-targets');
 const hudAmmo = document.getElementById('hud-ammo');
 const hudMaxAmmo = document.getElementById('hud-max-ammo');
+const hudWeaponName = document.getElementById('hud-weapon-name');
+const sniperScope = document.getElementById('sniper-scope');
+const weaponSlots = document.querySelectorAll('.w-slot');
 const hudHp = document.getElementById('hud-hp');
 const hudArmor = document.getElementById('hud-armor');
 const hpFill = document.getElementById('hp-fill');
@@ -42,12 +50,25 @@ const reloadFill = document.getElementById('reload-fill');
 const sound = new SoundEngine();
 
 const game = new GameEngine(gameCanvas, sound, (hud) => {
-  hudWave.textContent = hud.wave;
+  if (hud.gameMode === 'training') {
+    hudWaveLabel.textContent = 'ACCURACY';
+    hudWave.textContent = `${hud.accuracy}%`;
+  } else {
+    hudWaveLabel.textContent = 'WAVE';
+    hudWave.textContent = hud.wave;
+  }
   hudScore.textContent = hud.score;
   hudTargets.textContent = hud.kills;
   hudAmmo.textContent = hud.ammo;
   hudMaxAmmo.textContent = hud.maxAmmo;
-  hudAmmo.classList.toggle('low', hud.ammo <= 7);
+  hudWeaponName.textContent = hud.weaponName;
+  hudAmmo.classList.toggle('low', hud.ammo <= Math.max(2, Math.floor(hud.maxAmmo * 0.25)));
+
+  weaponSlots.forEach((btn, idx) => {
+    btn.classList.toggle('active', idx === hud.weaponIndex);
+  });
+  sniperScope.classList.toggle('hidden', !hud.isScopedSniper);
+  crosshair.classList.toggle('hidden', hud.isScopedSniper);
 
   hudHp.textContent = hud.hp;
   hudArmor.textContent = hud.armor;
@@ -71,8 +92,21 @@ const game = new GameEngine(gameCanvas, sound, (hud) => {
     goKills.textContent = hud.kills;
     goScore.textContent = hud.score;
     gameoverOverlay.classList.remove('hidden');
+  } else {
+    gameoverOverlay.classList.add('hidden');
   }
 });
+
+game.onGamepadChange = ({ connected, active }) => {
+  if (active) {
+    setGamepadModeUI(true);
+    startOverlay.classList.add('hidden');
+  } else if (connected) {
+    btnStartGamepad.textContent = 'Play with Game Controller (Connected ✓)';
+  } else {
+    btnStartGamepad.textContent = 'Play with Game Controller';
+  }
+};
 
 const handTracker = new HandTracker(webcamVideo, pipCanvas, (gestureState) => {
   game.setGestureInput(gestureState);
@@ -80,7 +114,23 @@ const handTracker = new HandTracker(webcamVideo, pipCanvas, (gestureState) => {
   hudRightGesture.textContent = gestureState.rightState;
 });
 
+function setGamepadModeUI(enabled) {
+  game.setGamepadMode(enabled);
+  if (enabled) {
+    btnToggleDebug.textContent = 'Keyboard/Mouse Debug: OFF';
+    modePill.textContent = 'GAME CONTROLLER';
+    modePill.classList.add('debug');
+    hudLeftGesture.textContent = 'L-STICK / D-PAD';
+    hudRightGesture.textContent = 'R-STICK / RT / LT';
+    if (handTracker.running) {
+      handTracker.stopCamera();
+      pipPlaceholder.classList.remove('hidden');
+    }
+  }
+}
+
 function setDebugModeUI(enabled) {
+  game.setGamepadMode(false);
   game.setDebugMode(enabled);
   btnToggleDebug.textContent = `Keyboard/Mouse Debug: ${enabled ? 'ON' : 'OFF'}`;
   modePill.textContent = enabled ? 'KBM DEBUG' : 'WEBCAM GESTURES';
@@ -88,6 +138,10 @@ function setDebugModeUI(enabled) {
   if (enabled) {
     hudLeftGesture.textContent = 'WASD';
     hudRightGesture.textContent = 'MOUSE / CLICK';
+    if (handTracker.running) {
+      handTracker.stopCamera();
+      pipPlaceholder.classList.remove('hidden');
+    }
   }
 }
 
@@ -112,6 +166,12 @@ async function enableWebcamMode() {
 }
 
 btnStartWebcam.addEventListener('click', enableWebcamMode);
+
+btnStartGamepad.addEventListener('click', () => {
+  sound.init();
+  setGamepadModeUI(true);
+  startOverlay.classList.add('hidden');
+});
 
 btnStartDebug.addEventListener('click', () => {
   sound.init();
@@ -139,6 +199,28 @@ btnToggleDebug.addEventListener('click', async () => {
   } else {
     setDebugModeUI(nextDebug);
   }
+});
+
+function applyGameModeUI(mode) {
+  game.setGameMode(mode);
+  const isTraining = mode === 'training';
+  btnToggleRange.textContent = isTraining ? 'Mode: TRAINING' : 'Mode: BATTLE';
+  btnModeBattle.className = isTraining ? 'btn-secondary' : 'btn-primary';
+  btnModeTraining.className = isTraining ? 'btn-primary' : 'btn-secondary';
+}
+
+btnModeBattle.addEventListener('click', () => applyGameModeUI('battle'));
+btnModeTraining.addEventListener('click', () => applyGameModeUI('training'));
+
+btnToggleRange.addEventListener('click', () => {
+  const next = game.gameMode === 'training' ? 'battle' : 'training';
+  applyGameModeUI(next);
+});
+
+weaponSlots.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    game.switchWeapon(Number(btn.dataset.weapon));
+  });
 });
 
 btnToggleMute.addEventListener('click', () => {

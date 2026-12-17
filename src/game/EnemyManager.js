@@ -17,17 +17,19 @@ export class EnemyManager {
     this.scene = scene;
     this.colliders = colliders;
     this.sound = soundEngine;
-    this.callbacks = callbacks; // { onPlayerDamage, onEnemyKilled, onWaveCleared, onSpawnSparks, onSpawnShatter }
+    this.callbacks = callbacks;
 
     this.enemies = [];
     this.enemyProjectiles = [];
     this.wave = 1;
     this.waveCooldown = 0;
+    this.active = true;
 
     this.spawnWave(1);
   }
 
-  reset() {
+  setActive(enabled) {
+    this.active = enabled;
     for (const e of this.enemies) {
       this.scene.remove(e.group);
     }
@@ -38,114 +40,123 @@ export class EnemyManager {
     this.enemyProjectiles = [];
     this.wave = 1;
     this.waveCooldown = 0;
-    this.spawnWave(1);
+    if (enabled) {
+      this.spawnWave(1);
+    }
+  }
+
+  reset() {
+    this.setActive(true);
   }
 
   spawnWave(waveNum) {
     this.wave = waveNum;
     const count = Math.min(SPAWN_POINTS.length, 4 + waveNum);
-    // Shuffle spawn points
     const pts = [...SPAWN_POINTS].sort(() => Math.random() - 0.5);
     for (let i = 0; i < count; i++) {
-      this._createEnemy(pts[i], waveNum);
+      this._createSoldier(pts[i], waveNum, i % 3 === 0);
     }
   }
 
-  _createEnemy(spawnPos, waveNum) {
+  _createSoldier(spawnPos, waveNum, isHeavy) {
     const group = new THREE.Group();
     group.position.copy(spawnPos);
 
-    const armorMat = new THREE.MeshStandardMaterial({
-      color: 0x334155,
-      roughness: 0.5,
-      metalness: 0.45,
+    const camoMat = new THREE.MeshStandardMaterial({
+      color: isHeavy ? 0x3f4736 : 0x4b5340,
+      roughness: 0.78,
     });
     const vestMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      roughness: 0.7,
-      metalness: 0.25,
+      color: isHeavy ? 0x1e242b : 0x2a3038,
+      roughness: 0.55,
+      metalness: 0.3,
+    });
+    const helmetMat = new THREE.MeshStandardMaterial({
+      color: isHeavy ? 0x181c20 : 0x363d45,
+      roughness: 0.45,
+      metalness: 0.5,
     });
     const visorMat = new THREE.MeshStandardMaterial({
-      color: 0xef4444,
-      emissive: 0xdc2626,
-      emissiveIntensity: 0.9,
+      color: 0x111827,
+      emissive: 0x991b1b,
+      emissiveIntensity: 0.65,
       roughness: 0.2,
     });
     const gunMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
-      roughness: 0.4,
-      metalness: 0.8,
+      color: 0x111418,
+      roughness: 0.35,
+      metalness: 0.85,
     });
 
     // Legs
-    const legGeo = new THREE.BoxGeometry(0.22, 0.78, 0.24);
-    const leftLeg = new THREE.Mesh(legGeo, armorMat.clone());
-    leftLeg.position.set(-0.15, 0.39, 0);
+    const legGeo = new THREE.CylinderGeometry(0.11, 0.09, 0.78, 10);
+    const leftLeg = new THREE.Mesh(legGeo, camoMat.clone());
+    leftLeg.position.set(-0.14, 0.39, 0);
     leftLeg.castShadow = true;
     group.add(leftLeg);
 
-    const rightLeg = new THREE.Mesh(legGeo, armorMat.clone());
-    rightLeg.position.set(0.15, 0.39, 0);
+    const rightLeg = new THREE.Mesh(legGeo, camoMat.clone());
+    rightLeg.position.set(0.14, 0.39, 0);
     rightLeg.castShadow = true;
     group.add(rightLeg);
 
-    // Torso / Tactical Vest
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.74, 0.34), vestMat.clone());
-    torso.position.set(0, 1.15, 0);
+    // Torso / Level 2-3 Kevlar Vest
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.72, 0.32), vestMat.clone());
+    torso.position.set(0, 1.14, 0);
     torso.castShadow = true;
     group.add(torso);
 
     // Shoulder pads
-    const padGeo = new THREE.BoxGeometry(0.18, 0.2, 0.3);
-    const leftPad = new THREE.Mesh(padGeo, armorMat);
-    leftPad.position.set(-0.36, 1.4, 0);
+    const padGeo = new THREE.BoxGeometry(0.16, 0.18, 0.28);
+    const leftPad = new THREE.Mesh(padGeo, camoMat);
+    leftPad.position.set(-0.34, 1.4, 0);
     group.add(leftPad);
-    const rightPad = new THREE.Mesh(padGeo, armorMat);
-    rightPad.position.set(0.36, 1.4, 0);
+    const rightPad = new THREE.Mesh(padGeo, camoMat);
+    rightPad.position.set(0.34, 1.4, 0);
     group.add(rightPad);
 
-    // Head + Helmet + Glowing Red Visor
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.34), armorMat.clone());
+    // Head + Ballistic Helmet (PUBG Spetsnaz-style for heavy)
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 14), helmetMat.clone());
     head.position.set(0, 1.72, 0);
     head.castShadow = true;
     group.add(head);
 
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.1, 0.06), visorMat);
-    visor.position.set(0, 1.74, 0.16);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.1), visorMat);
+    visor.position.set(0, 1.72, 0.16);
     group.add(visor);
 
-    // Enemy Rifle
-    const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.65), gunMat);
-    rifle.position.set(0.28, 1.22, 0.32);
+    // Rifle
+    const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.11, 0.72), gunMat);
+    rifle.position.set(0.27, 1.22, 0.35);
     rifle.castShadow = true;
     group.add(rifle);
 
     const muzzleFlash = new THREE.Mesh(
-      new THREE.SphereGeometry(0.09, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xff4500 })
+      new THREE.OctahedronGeometry(0.09, 0),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
     );
-    muzzleFlash.position.set(0.28, 1.24, 0.68);
+    muzzleFlash.position.set(0.27, 1.24, 0.74);
     muzzleFlash.visible = false;
     group.add(muzzleFlash);
 
     // Floating HP bar
     const hpBg = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.7, 0.08),
+      new THREE.PlaneGeometry(0.7, 0.07),
       new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
     );
-    hpBg.position.set(0, 2.15, 0);
+    hpBg.position.set(0, 2.16, 0);
     group.add(hpBg);
 
     const hpFill = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.66, 0.05),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(0.66, 0.045),
+      new THREE.MeshBasicMaterial({ color: isHeavy ? 0xf59e0b : 0xef4444, side: THREE.DoubleSide })
     );
-    hpFill.position.set(0, 2.15, 0.005);
+    hpFill.position.set(0, 2.16, 0.005);
     group.add(hpFill);
 
     this.scene.add(group);
 
-    const maxHp = 3 + Math.floor((waveNum - 1) / 2);
+    const maxHp = (isHeavy ? 5 : 3) + Math.floor((waveNum - 1) / 2);
     const enemy = {
       group,
       torso,
@@ -163,9 +174,9 @@ export class EnemyManager {
       muzzleTimer: 0,
       walkPhase: Math.random() * Math.PI * 2,
       strafeDir: Math.random() > 0.5 ? 1 : -1,
-      strafeTimer: 1.5 + Math.random() * 2,
-      fireCooldown: 1.0 + Math.random() * 1.5,
-      speed: 2.3 + Math.min(1.5, waveNum * 0.15),
+      strafeTimer: 1.4 + Math.random() * 2.0,
+      fireCooldown: 1.0 + Math.random() * 1.4,
+      speed: (isHeavy ? 2.1 : 2.7) + Math.min(1.4, waveNum * 0.14),
     };
 
     torso.userData.enemy = enemy;
@@ -181,6 +192,7 @@ export class EnemyManager {
   }
 
   getHitMeshes() {
+    if (!this.active) return [];
     const meshes = [];
     for (const e of this.enemies) {
       if (e.alive) meshes.push(...e.hitMeshes);
@@ -209,34 +221,32 @@ export class EnemyManager {
     }
   }
 
-  explodeAt(origin, radius = 6.5) {
+  explodeAt(origin, radius = 7.0) {
     for (const e of this.enemies) {
       if (!e.alive) continue;
       const dist = e.group.position.distanceTo(origin);
       if (dist <= radius) {
-        this.damageEnemy(e, 4, e.group.position.clone().add(new THREE.Vector3(0, 1, 0)));
+        this.damageEnemy(e, 5, e.group.position.clone().add(new THREE.Vector3(0, 1, 0)));
       }
     }
   }
 
   update(dt, playerPos, playerActive) {
+    if (!this.active) return;
     let aliveCount = 0;
 
     for (const e of this.enemies) {
       if (!e.alive) continue;
       aliveCount++;
 
-      // Face player smoothly
       const toPlayer = new THREE.Vector3().subVectors(playerPos, e.group.position);
       const flatDist = Math.hypot(toPlayer.x, toPlayer.z);
       const targetYaw = Math.atan2(toPlayer.x, toPlayer.z);
       e.group.rotation.y = targetYaw;
 
-      // Keep HP bar facing camera
-      e.hpBg.lookAt(playerPos.x, e.group.position.y + 2.15, playerPos.z);
-      e.hpFill.lookAt(playerPos.x, e.group.position.y + 2.15, playerPos.z);
+      e.hpBg.lookAt(playerPos.x, e.group.position.y + 2.16, playerPos.z);
+      e.hpFill.lookAt(playerPos.x, e.group.position.y + 2.16, playerPos.z);
 
-      // Movement: advance if far (>14m), strafe tactically when in combat range
       e.strafeTimer -= dt;
       if (e.strafeTimer <= 0) {
         e.strafeDir *= -1;
@@ -247,11 +257,8 @@ export class EnemyManager {
       const right = new THREE.Vector3(Math.cos(targetYaw), 0, -Math.sin(targetYaw));
       const moveVec = new THREE.Vector3();
 
-      if (flatDist > 15) {
-        moveVec.addScaledVector(forward, 0.85);
-      } else if (flatDist < 6.5) {
-        moveVec.addScaledVector(forward, -0.5);
-      }
+      if (flatDist > 15) moveVec.addScaledVector(forward, 0.85);
+      else if (flatDist < 6.5) moveVec.addScaledVector(forward, -0.5);
       moveVec.addScaledVector(right, e.strafeDir * 0.75);
 
       if (moveVec.lengthSq() > 0.01 && playerActive) {
@@ -267,22 +274,19 @@ export class EnemyManager {
           e.strafeDir *= -1;
         }
 
-        // Leg walk cycle
         e.walkPhase += dt * 9;
         e.leftLeg.rotation.x = Math.sin(e.walkPhase) * 0.45;
         e.rightLeg.rotation.x = -Math.sin(e.walkPhase) * 0.45;
       }
 
-      // Firing at player (with line-of-sight check & spread)
       if (playerActive) {
         e.fireCooldown -= dt;
-        if (e.fireCooldown <= 0 && flatDist < 34) {
+        if (e.fireCooldown <= 0 && flatDist < 36) {
           e.fireCooldown = Math.max(0.85, 2.2 - this.wave * 0.12) + Math.random() * 0.9;
           this._fireAtPlayer(e, playerPos);
         }
       }
 
-      // Flash decay
       if (e.flashTimer > 0) {
         e.flashTimer -= dt;
         e.torso.material.emissive.setHex(0xffffff);
@@ -295,16 +299,12 @@ export class EnemyManager {
 
       if (e.muzzleTimer > 0) {
         e.muzzleTimer -= dt;
-        if (e.muzzleTimer <= 0) {
-          e.muzzleFlash.visible = false;
-        }
+        if (e.muzzleTimer <= 0) e.muzzleFlash.visible = false;
       }
     }
 
-    // Update enemy projectiles
     this._updateProjectiles(dt, playerPos, playerActive);
 
-    // Wave progression
     if (aliveCount === 0 && playerActive) {
       this.waveCooldown += dt;
       if (this.waveCooldown >= 2.2) {
@@ -323,14 +323,14 @@ export class EnemyManager {
     const origin = enemy.group.position.clone().add(new THREE.Vector3(0, 1.35, 0));
     const target = playerPos.clone().add(
       new THREE.Vector3(
-        (Math.random() - 0.5) * 1.1,
-        (Math.random() - 0.5) * 0.6 - 0.15,
-        (Math.random() - 0.5) * 1.1
+        (Math.random() - 0.5) * 1.15,
+        (Math.random() - 0.5) * 0.55 - 0.12,
+        (Math.random() - 0.5) * 1.15
       )
     );
     const dir = target.sub(origin).normalize();
 
-    const geo = new THREE.CylinderGeometry(0.025, 0.025, 0.9, 6);
+    const geo = new THREE.CylinderGeometry(0.024, 0.024, 0.9, 6);
     geo.rotateX(Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
     const mesh = new THREE.Mesh(geo, mat);
@@ -338,11 +338,7 @@ export class EnemyManager {
     mesh.lookAt(origin.clone().add(dir));
     this.scene.add(mesh);
 
-    this.enemyProjectiles.push({
-      mesh,
-      vel: dir.multiplyScalar(28),
-      life: 2.0,
-    });
+    this.enemyProjectiles.push({ mesh, vel: dir.multiplyScalar(29), life: 2.0 });
   }
 
   _updateProjectiles(dt, playerPos, playerActive) {
@@ -352,19 +348,14 @@ export class EnemyManager {
       p.mesh.position.addScaledVector(p.vel, dt);
 
       let remove = p.life <= 0;
-
-      // Hit player?
       if (!remove && playerActive && p.mesh.position.distanceTo(playerPos) < 0.75) {
         this.callbacks.onPlayerDamage(10);
         remove = true;
       }
-
-      // Hit static cover?
       if (!remove && this._collides(p.mesh.position.x, p.mesh.position.z, p.mesh.position.y - 0.2)) {
         this.callbacks.onSpawnSparks(p.mesh.position.clone(), 0xff4500, 4);
         remove = true;
       }
-
       if (remove) {
         this.scene.remove(p.mesh);
         p.mesh.geometry.dispose();

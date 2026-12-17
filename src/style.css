@@ -45,6 +45,44 @@ body {
   opacity: 1;
 }
 
+/* 8x Sniper Scope Overlay */
+.sniper-scope {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at center, transparent 32%, rgba(0, 0, 0, 0.96) 33%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 14;
+}
+
+.scope-ring {
+  width: 64vmin;
+  height: 64vmin;
+  border-radius: 50%;
+  border: 3px solid rgba(15, 23, 42, 0.9);
+  position: relative;
+}
+
+.scope-h {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: rgba(15, 23, 42, 0.85);
+}
+
+.scope-v {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: rgba(15, 23, 42, 0.85);
+}
+
 /* Crosshair */
 .crosshair {
   position: fixed;
@@ -328,6 +366,58 @@ body {
   color: var(--text-muted);
 }
 
+.weapon-tag {
+  margin-left: 10px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fcd34d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+/* Bottom-Center Weapon Hotbar */
+.weapon-bar {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 20;
+}
+
+.w-slot {
+  background: var(--panel-bg);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  padding: 8px 13px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.w-slot span {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.w-slot.active {
+  border-color: var(--accent);
+  color: var(--text-main);
+  background: rgba(245, 158, 11, 0.22);
+}
+
 .gesture-pills {
   display: flex;
   gap: 8px;
@@ -371,7 +461,11 @@ body {
 }
 
 #webcam-video {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
 #pip-canvas {

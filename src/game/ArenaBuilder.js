@@ -1,34 +1,26 @@
 import * as THREE from 'three';
 
-function createAsphaltTexture(repeatX = 16, repeatY = 20) {
+function createTerrainTexture(repeatX = 18, repeatY = 22) {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#25282e';
+  // Olive-earth tactical base
+  ctx.fillStyle = '#3b4232';
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle asphalt grain
-  for (let i = 0; i < 6500; i++) {
+  // Subtle dirt & grass noise
+  for (let i = 0; i < 9000; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
-    const v = 28 + Math.floor(Math.random() * 28);
-    ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
-    ctx.fillRect(x, y, 2, 2);
+    const r = Math.random();
+    if (r < 0.4) ctx.fillStyle = 'rgba(42, 48, 35, 0.55)';
+    else if (r < 0.75) ctx.fillStyle = 'rgba(78, 86, 62, 0.45)';
+    else ctx.fillStyle = 'rgba(92, 82, 60, 0.4)';
+    ctx.fillRect(x, y, 3, 3);
   }
-
-  // Faint concrete slab seams
-  ctx.strokeStyle = 'rgba(15, 18, 24, 0.55)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(0, 0, size, size);
-  ctx.beginPath();
-  ctx.moveTo(size / 2, 0);
-  ctx.lineTo(size / 2, size);
-  ctx.moveTo(0, size / 2);
-  ctx.lineTo(size, size / 2);
-  ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
@@ -39,7 +31,7 @@ function createAsphaltTexture(repeatX = 16, repeatY = 20) {
   return tex;
 }
 
-function createConcreteTexture(baseHex = '#525862', hazardStripe = false, repeat = 2) {
+function createConcreteTexture(baseHex = '#575c63', hazardStripe = false, repeat = 2) {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -49,21 +41,21 @@ function createConcreteTexture(baseHex = '#525862', hazardStripe = false, repeat
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 2400; i++) {
+  for (let i = 0; i < 2800; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)';
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.09)';
     ctx.fillRect(x, y, 2, 2);
   }
 
   if (hazardStripe) {
     ctx.fillStyle = '#eab308';
-    ctx.fillRect(0, size - 28, size, 28);
+    ctx.fillRect(0, size - 24, size, 24);
     ctx.fillStyle = '#111827';
     for (let x = -size; x < size * 2; x += 32) {
       ctx.beginPath();
-      ctx.moveTo(x, size - 28);
-      ctx.lineTo(x + 16, size - 28);
+      ctx.moveTo(x, size - 24);
+      ctx.lineTo(x + 16, size - 24);
       ctx.lineTo(x + 4, size);
       ctx.lineTo(x - 12, size);
       ctx.closePath();
@@ -79,7 +71,7 @@ function createConcreteTexture(baseHex = '#525862', hazardStripe = false, repeat
   return tex;
 }
 
-function createContainerTexture(baseColor, stripeColor) {
+function createContainerTexture(baseColor, accentColor) {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -89,22 +81,19 @@ function createContainerTexture(baseColor, stripeColor) {
   ctx.fillStyle = baseColor;
   ctx.fillRect(0, 0, size, size);
 
-  // Corrugated vertical ribs
-  for (let x = 0; x < size; x += 16) {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-    ctx.fillRect(x, 0, 6, size);
+  for (let x = 0; x < size; x += 14) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    ctx.fillRect(x, 0, 5, size);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.fillRect(x + 6, 0, 3, size);
+    ctx.fillRect(x + 5, 0, 2, size);
   }
 
-  // Frame border
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.5)';
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
   ctx.lineWidth = 10;
   ctx.strokeRect(0, 0, size, size);
 
-  // Cargo stencil stripe
-  ctx.fillStyle = stripeColor;
-  ctx.fillRect(18, 22, 64, 14);
+  ctx.fillStyle = accentColor;
+  ctx.fillRect(16, 20, 62, 12);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -118,24 +107,20 @@ function createWoodCrateTexture() {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#926239';
+  ctx.fillStyle = '#7c5836';
   ctx.fillRect(0, 0, size, size);
 
-  // Planks
-  ctx.strokeStyle = '#5c3a1e';
+  ctx.strokeStyle = '#4e351e';
   ctx.lineWidth = 4;
   for (let y = 0; y < size; y += 42) {
     ctx.strokeRect(0, y, size, 42);
   }
-
-  // Outer frame & diagonal brace
-  ctx.lineWidth = 18;
-  ctx.strokeStyle = '#784d28';
-  ctx.strokeRect(9, 9, size - 18, size - 18);
-
+  ctx.lineWidth = 16;
+  ctx.strokeStyle = '#634326';
+  ctx.strokeRect(8, 8, size - 16, size - 16);
   ctx.beginPath();
-  ctx.moveTo(14, 14);
-  ctx.lineTo(size - 14, size - 14);
+  ctx.moveTo(12, 12);
+  ctx.lineTo(size - 12, size - 12);
   ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -145,7 +130,7 @@ function createWoodCrateTexture() {
 
 export class ArenaBuilder {
   /**
-   * Builds a realistic urban/industrial tactical battle compound.
+   * Builds a realistic PUBG-style Military Base / Erangel tactical compound.
    */
   static build(scene) {
     const colliders = [];
@@ -153,21 +138,21 @@ export class ArenaBuilder {
     const physicsCrates = [];
     const barrels = [];
 
-    // Atmospheric twilight sky & fog
-    scene.background = new THREE.Color(0x1b2432);
-    scene.fog = new THREE.FogExp2(0x1b2432, 0.015);
+    // Golden-hour PUBG sky & atmospheric haze
+    scene.background = new THREE.Color(0x88a7c4);
+    scene.fog = new THREE.FogExp2(0x98b2c9, 0.012);
 
     // Lighting
-    const hemi = new THREE.HemisphereLight(0xcbd5e1, 0x1e293b, 0.85);
+    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3b4232, 0.95);
     scene.add(hemi);
 
-    const sunLight = new THREE.DirectionalLight(0xffe8c2, 1.5);
-    sunLight.position.set(22, 34, 18);
+    const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.75);
+    sunLight.position.set(28, 36, 22);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 2048;
     sunLight.shadow.mapSize.height = 2048;
     sunLight.shadow.camera.near = 2;
-    sunLight.shadow.camera.far = 110;
+    sunLight.shadow.camera.far = 115;
     sunLight.shadow.camera.left = -36;
     sunLight.shadow.camera.right = 36;
     sunLight.shadow.camera.top = 36;
@@ -175,11 +160,11 @@ export class ArenaBuilder {
     sunLight.shadow.bias = -0.0005;
     scene.add(sunLight);
 
-    // Asphalt Ground (54 x 64)
+    // Natural Earth/Grass Ground (54 x 64)
     const floorMat = new THREE.MeshStandardMaterial({
-      map: createAsphaltTexture(18, 22),
-      roughness: 0.9,
-      metalness: 0.05,
+      map: createTerrainTexture(18, 22),
+      roughness: 0.92,
+      metalness: 0.03,
     });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(54, 64), floorMat);
     floor.rotation.x = -Math.PI / 2;
@@ -187,14 +172,17 @@ export class ArenaBuilder {
     scene.add(floor);
     shootableStaticMeshes.push(floor);
 
-    // Road lane markings
-    const laneMat = new THREE.MeshBasicMaterial({ color: 0xeab308, transparent: true, opacity: 0.55 });
-    for (let z = -24; z <= 24; z += 6) {
-      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 2.8), laneMat);
-      dash.rotation.x = -Math.PI / 2;
-      dash.position.set(0, 0.012, z);
-      scene.add(dash);
-    }
+    // Central Asphalt Runway Road
+    const roadMat = new THREE.MeshStandardMaterial({
+      map: createConcreteTexture('#2c3038', false, 8),
+      roughness: 0.88,
+    });
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 62), roadMat);
+    road.rotation.x = -Math.PI / 2;
+    road.position.y = 0.01;
+    road.receiveShadow = true;
+    scene.add(road);
+    shootableStaticMeshes.push(road);
 
     const addStaticBox = (x, y, z, w, h, d, mat) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -215,104 +203,100 @@ export class ArenaBuilder {
       return mesh;
     };
 
-    // Perimeter Concrete Compound Walls
-    const perimeterMat = new THREE.MeshStandardMaterial({
-      map: createConcreteTexture('#474d57', true, 6),
-      roughness: 0.85,
+    // Military Compound Perimeter Walls
+    const wallMat = new THREE.MeshStandardMaterial({
+      map: createConcreteTexture('#4b5159', true, 6),
+      roughness: 0.86,
     });
-    addStaticBox(0, 3.0, -32, 54, 6, 1.2, perimeterMat);
-    addStaticBox(0, 3.0, 32, 54, 6, 1.2, perimeterMat);
-    addStaticBox(-27, 3.0, 0, 1.2, 6, 64, perimeterMat);
-    addStaticBox(27, 3.0, 0, 1.2, 6, 64, perimeterMat);
+    addStaticBox(0, 2.5, -32, 54, 5, 1.2, wallMat);
+    addStaticBox(0, 2.5, 32, 54, 5, 1.2, wallMat);
+    addStaticBox(-27, 2.5, 0, 1.2, 5, 64, wallMat);
+    addStaticBox(27, 2.5, 0, 1.2, 5, 64, wallMat);
 
-    // Distant City / Industrial Skyline Silhouettes (outside compound)
-    const skylineMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.95 });
-    const skylinePositions = [
-      [-38, 12, -38, 12, 24, 12],
-      [-18, 16, -44, 14, 32, 10],
-      [6, 14, -46, 16, 28, 12],
-      [30, 18, -42, 14, 36, 14],
-      [-42, 10, -8, 10, 20, 18],
-      [42, 13, 6, 12, 26, 16],
+    // Distant Hills / Mountains outside perimeter
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x3b473a, roughness: 0.95 });
+    const hillSpecs = [
+      [-35, 7, -45, 28, 16, 18],
+      [10, 9, -50, 34, 20, 20],
+      [38, 8, -36, 22, 18, 24],
+      [-42, 6, 8, 18, 14, 30],
+      [42, 7, 10, 18, 16, 30],
     ];
-    for (const [x, y, z, w, h, d] of skylinePositions) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), skylineMat);
-      b.position.set(x, y, z);
-      scene.add(b);
+    for (const [hx, hy, hz, hw, hh, hd] of hillSpecs) {
+      const hill = new THREE.Mesh(new THREE.ConeGeometry(hw * 0.65, hh, 7), hillMat);
+      hill.position.set(hx, hy * 0.7, hz);
+      scene.add(hill);
     }
 
-    // Shipping Containers (Red, Olive, Navy)
-    const containerRedMat = new THREE.MeshStandardMaterial({
-      map: createContainerTexture('#8c2d2d', '#fbbf24'),
+    // Military Shipping Containers (Blue, Olive, Rust)
+    const contBlue = new THREE.MeshStandardMaterial({
+      map: createContainerTexture('#1e3a5f', '#f8fafc'),
       roughness: 0.55,
       metalness: 0.35,
     });
-    const containerOliveMat = new THREE.MeshStandardMaterial({
-      map: createContainerTexture('#3f4f3c', '#e2e8f0'),
+    const contOlive = new THREE.MeshStandardMaterial({
+      map: createContainerTexture('#3d4a35', '#eab308'),
       roughness: 0.6,
       metalness: 0.3,
     });
-    const containerBlueMat = new THREE.MeshStandardMaterial({
-      map: createContainerTexture('#26425a', '#f8fafc'),
-      roughness: 0.55,
-      metalness: 0.35,
+    const contRust = new THREE.MeshStandardMaterial({
+      map: createContainerTexture('#7c2d12', '#f1f5f9'),
+      roughness: 0.6,
+      metalness: 0.3,
     });
 
-    addStaticBox(-12, 1.45, -4, 2.7, 2.9, 6.8, containerRedMat);
-    addStaticBox(12.5, 1.45, -7, 2.7, 2.9, 6.8, containerOliveMat);
-    addStaticBox(-15, 1.45, -20, 6.8, 2.9, 2.7, containerBlueMat);
-    addStaticBox(14, 1.45, -21, 6.8, 2.9, 2.7, containerRedMat);
-    // Double-stacked container
-    addStaticBox(-12, 4.35, -4, 2.7, 2.9, 6.8, containerOliveMat);
+    addStaticBox(-12.5, 1.45, -4, 2.7, 2.9, 6.8, contRust);
+    addStaticBox(-12.5, 4.35, -4, 2.7, 2.9, 6.8, contOlive);
+    addStaticBox(12.5, 1.45, -7, 2.7, 2.9, 6.8, contBlue);
+    addStaticBox(-15, 1.45, -20, 6.8, 2.9, 2.7, contOlive);
+    addStaticBox(14.5, 1.45, -20, 6.8, 2.9, 2.7, contRust);
 
-    // Concrete Jersey Barriers & Tactical Cover Blocks
+    // Concrete Jersey Barriers & Sandbag Bunkers
     const barrierMat = new THREE.MeshStandardMaterial({
       map: createConcreteTexture('#646b75', false, 2),
       roughness: 0.85,
     });
-    const hazardBlockMat = new THREE.MeshStandardMaterial({
-      map: createConcreteTexture('#4b5563', true, 1),
-      roughness: 0.8,
+    const sandbagMat = new THREE.MeshStandardMaterial({
+      map: createConcreteTexture('#8c7a5b', false, 2),
+      roughness: 0.92,
     });
 
-    // Player spawn cover
-    addStaticBox(-3.8, 0.65, 11, 3.6, 1.3, 0.9, barrierMat);
-    addStaticBox(3.8, 0.65, 11, 3.6, 1.3, 0.9, barrierMat);
-    addStaticBox(0, 0.6, 6.5, 2.6, 1.2, 0.85, hazardBlockMat);
+    addStaticBox(-4.2, 0.65, 11, 3.6, 1.3, 0.9, barrierMat);
+    addStaticBox(4.2, 0.65, 11, 3.6, 1.3, 0.9, barrierMat);
+    addStaticBox(0, 0.55, 6.5, 2.6, 1.1, 0.9, sandbagMat);
 
-    // Mid-yard cover & pillars
     addStaticBox(-5.5, 0.75, -1, 3.4, 1.5, 1.0, barrierMat);
-    addStaticBox(5.5, 0.75, -1, 3.4, 1.5, 1.0, barrierMat);
-    addStaticBox(0, 1.2, -11, 4.4, 2.4, 1.6, hazardBlockMat);
-    addStaticBox(-19, 1.6, 4, 2.8, 3.2, 2.8, barrierMat);
-    addStaticBox(19, 1.6, 4, 2.8, 3.2, 2.8, barrierMat);
+    addStaticBox(5.5, 0.75, -1, 3.4, 1.5, 1.0, sandbagMat);
+    addStaticBox(0, 1.2, -11, 4.4, 2.4, 1.6, barrierMat);
 
-    // Elevated Concrete Platform at North end
+    // North Sniper Platform / Watchtower Base
     addStaticBox(0, 1.0, -26, 14, 2.0, 5.0, barrierMat);
 
-    // Floodlight Poles with warm pools of light
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 });
-    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
-    for (const [px, pz] of [[-21, 14], [21, 14], [-21, -16], [21, -16]]) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 7.5, 10), poleMat);
-      pole.position.set(px, 3.75, pz);
-      scene.add(pole);
+    // Realistic Pine Trees
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.95 });
+    const pineMat = new THREE.MeshStandardMaterial({ color: 0x2c4c28, roughness: 0.9 });
+    const addPineTree = (tx, tz) => {
+      addStaticBox(tx, 1.6, tz, 0.55, 3.2, 0.55, trunkMat);
+      for (let i = 0; i < 3; i++) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.1 - i * 0.45, 2.4, 8), pineMat);
+        cone.position.set(tx, 3.2 + i * 1.35, tz);
+        cone.castShadow = true;
+        cone.receiveShadow = true;
+        scene.add(cone);
+        shootableStaticMeshes.push(cone);
+      }
+    };
 
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.25, 0.4), bulbMat);
-      head.position.set(px * 0.96, 7.5, pz);
-      scene.add(head);
+    addPineTree(-21, 7);
+    addPineTree(21, 7);
+    addPineTree(-22, -14);
+    addPineTree(22, -14);
 
-      const pt = new THREE.PointLight(0xffedd5, 22, 24, 1.6);
-      pt.position.set(px * 0.92, 7.1, pz);
-      scene.add(pt);
-    }
-
-    // Wooden Supply Crates (Physics-enabled, knockable)
+    // Knockable Military Supply Crates
     const crateMat = new THREE.MeshStandardMaterial({
       map: createWoodCrateTexture(),
-      roughness: 0.75,
+      roughness: 0.78,
     });
-
     const addCrateStack = (baseX, baseZ, rows = 2) => {
       const size = 0.9;
       for (let r = 0; r < rows; r++) {
@@ -344,8 +328,8 @@ export class ArenaBuilder {
 
     // Explosive Red Fuel Barrels
     const barrelBodyMat = new THREE.MeshStandardMaterial({
-      color: 0xdc2626,
-      roughness: 0.4,
+      color: 0xb91c1c,
+      roughness: 0.42,
       metalness: 0.55,
     });
     const barrelBandMat = new THREE.MeshStandardMaterial({
@@ -353,27 +337,20 @@ export class ArenaBuilder {
       roughness: 0.5,
       metalness: 0.3,
     });
-
     const addExplosiveBarrel = (x, z) => {
       const group = new THREE.Group();
       group.position.set(x, 0.65, z);
 
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.3, 16), barrelBodyMat.clone());
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.3, 18), barrelBodyMat.clone());
       body.castShadow = true;
       body.receiveShadow = true;
       group.add(body);
 
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.22, 16), barrelBandMat);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.2, 18), barrelBandMat);
       group.add(band);
 
       scene.add(group);
-
-      const barrelObj = {
-        group,
-        hitMesh: body,
-        alive: true,
-        respawnTimer: 0,
-      };
+      const barrelObj = { group, hitMesh: body, alive: true, respawnTimer: 0 };
       body.userData.barrel = barrelObj;
       barrels.push(barrelObj);
     };
@@ -384,11 +361,6 @@ export class ArenaBuilder {
     addExplosiveBarrel(9.5, -6.5);
     addExplosiveBarrel(0, -16.5);
 
-    return {
-      colliders,
-      shootableStaticMeshes,
-      physicsCrates,
-      barrels,
-    };
+    return { colliders, shootableStaticMeshes, physicsCrates, barrels };
   }
 }

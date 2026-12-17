@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Gesture Strike — 3D Webcam FPS</title>
-    <script type="module" crossorigin src="/assets/index-BCplY4xp.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-6bMR7sD7.css">
+    <script type="module" crossorigin src="/assets/index-BCG950l7.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DHFo7rHx.css">
   </head>
   <body>
     <!-- Full-screen 3D FPS Canvas -->
@@ -13,6 +13,14 @@
 
     <!-- Damage Vignette Flash -->
     <div id="damage-vignette" class="damage-vignette"></div>
+
+    <!-- 8x Sniper Scope Overlay -->
+    <div id="sniper-scope" class="sniper-scope hidden">
+      <div class="scope-ring">
+        <div class="scope-h"></div>
+        <div class="scope-v"></div>
+      </div>
+    </div>
 
     <!-- Center Crosshair & Hitmarker -->
     <div id="crosshair" class="crosshair">
@@ -30,7 +38,7 @@
     <!-- Top-Left Score & Mode -->
     <div class="hud-top-left">
       <div class="stat-card">
-        <span class="stat-label">WAVE</span>
+        <span id="hud-wave-label" class="stat-label">WAVE</span>
         <span id="hud-wave" class="stat-value">1</span>
       </div>
       <div class="stat-card">
@@ -46,6 +54,9 @@
 
     <!-- Top-Right Quick Controls -->
     <div class="hud-top-right">
+      <button id="btn-toggle-range" class="hud-btn" type="button">
+        Mode: BATTLE
+      </button>
       <button id="btn-toggle-debug" class="hud-btn" type="button">
         Keyboard/Mouse Debug: OFF
       </button>
@@ -78,6 +89,7 @@
         <span id="hud-ammo" class="ammo-current">30</span>
         <span class="ammo-sep">/</span>
         <span id="hud-max-ammo" class="ammo-max">30</span>
+        <span id="hud-weapon-name" class="weapon-tag">M416</span>
       </div>
       <div class="gesture-pills">
         <div class="g-pill">
@@ -89,6 +101,14 @@
           <span id="hud-right-gesture" class="g-state">NO HAND</span>
         </div>
       </div>
+    </div>
+
+    <!-- Bottom-Center Weapon Selector Bar -->
+    <div id="weapon-bar" class="weapon-bar">
+      <button class="w-slot active" data-weapon="0" type="button"><span>1</span> M416</button>
+      <button class="w-slot" data-weapon="1" type="button"><span>2</span> AKM</button>
+      <button class="w-slot" data-weapon="2" type="button"><span>3</span> S12K</button>
+      <button class="w-slot" data-weapon="3" type="button"><span>4</span> AWM</button>
     </div>
 
     <!-- Bottom-Right Picture-in-Picture Webcam Overlay -->
@@ -131,16 +151,29 @@
 
         <div id="status-msg" class="status-msg hidden"></div>
 
+        <div class="start-actions" style="margin-bottom: 10px;">
+          <button id="btn-mode-battle" class="btn-primary" type="button" style="padding:9px 14px;font-size:12px;">
+            Battle Mode (Waves)
+          </button>
+          <button id="btn-mode-training" class="btn-secondary" type="button" style="padding:9px 14px;font-size:12px;">
+            Training Ground (Aim Practice)
+          </button>
+        </div>
+
         <div class="start-actions">
           <button id="btn-start-webcam" class="btn-primary" type="button">
             Start Game / Enable Webcam
+          </button>
+          <button id="btn-start-gamepad" class="btn-secondary" type="button">
+            Play with Game Controller
           </button>
           <button id="btn-start-debug" class="btn-secondary" type="button">
             Keyboard / Mouse Debug Mode
           </button>
         </div>
         <p class="hint-text">
-          Debug Mode controls: <strong>Click</strong> to lock mouse, <strong>WASD</strong> move, <strong>LMB</strong> fire, <strong>RMB</strong> ADS, <strong>R</strong> reload.
+          <strong>Controller:</strong> L-Stick move, R-Stick aim, RT fire, LT ADS, R1/X reload, L1/Y switch weapon &nbsp;|&nbsp;
+          <strong>KBM:</strong> Click to lock, WASD, LMB, RMB, R, 1-4.
         </p>
       </div>
     </div>

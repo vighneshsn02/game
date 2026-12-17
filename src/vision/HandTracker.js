@@ -25,6 +25,7 @@ export class HandTracker {
     this.stream = null;
     this.running = false;
     this.lastVideoTime = -1;
+    this.lastDetectMs = 0;
 
     // Smoothing filter for right-zone index fingertip
     this.aimFilter = new OneEuroFilter2D(30, 1.3, 0.14, 1.0);
@@ -71,13 +72,30 @@ export class HandTracker {
   }
 
   async startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('Browser camera API unavailable (requires HTTPS or localhost).');
+    }
     if (!this.handLandmarker) {
       await this.init();
     }
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
-      audio: false,
-    });
+
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+        audio: false,
+      });
+    } catch (err) {
+      // Fallback for desktop/USB webcams that don't expose facingMode: 'user'
+      if (err?.name === 'NotFoundError' || err?.name === 'OverconstrainedError') {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+      } else {
+        throw err;
+      }
+    }
+
     this.video.srcObject = this.stream;
     await this.video.play();
 
@@ -101,13 +119,25 @@ export class HandTracker {
     if (!this.running) return;
     requestAnimationFrame(() => this._loop());
 
-    if (this.video.readyState < 2) return;
+    if (this.video.readyState < 2 || this.video.videoWidth === 0 || this.video.videoHeight === 0) {
+      return;
+    }
 
-    const nowMs = performance.now();
+    if (this.canvas.width !== this.video.videoWidth || this.canvas.height !== this.video.videoHeight) {
+      this.canvas.width = this.video.videoWidth;
+      this.canvas.height = this.video.videoHeight;
+    }
+
+    const nowMs = Math.max(performance.now(), this.lastDetectMs + 1);
     let results = null;
     if (this.video.currentTime !== this.lastVideoTime) {
       this.lastVideoTime = this.video.currentTime;
-      results = this.handLandmarker.detectForVideo(this.video, nowMs);
+      this.lastDetectMs = nowMs;
+      try {
+        results = this.handLandmarker.detectForVideo(this.video, nowMs);
+      } catch (err) {
+        console.warn('HandLandmarker frame error:', err);
+      }
     }
 
     this._processResults(results, nowMs);

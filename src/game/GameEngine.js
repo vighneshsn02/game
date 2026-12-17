@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { ArenaBuilder } from './ArenaBuilder.js';
 import { EnemyManager } from './EnemyManager.js';
+import { TrainingRange } from './TrainingRange.js';
+import { WEAPONS } from './WeaponCatalog.js';
 import { WeaponViewmodel } from './WeaponViewmodel.js';
 
 export class GameEngine {
@@ -50,16 +52,21 @@ export class GameEngine {
     this.damageFlashTimer = 0;
 
     // Combat state
-    this.maxAmmo = 30;
-    this.ammo = 30;
+    this.gameMode = 'battle'; // 'battle' | 'training'
+    this.weaponIndex = 0;
+    this.weaponAmmo = WEAPONS.map((w) => w.maxAmmo);
+    this.maxAmmo = WEAPONS[0].maxAmmo;
+    this.ammo = this.maxAmmo;
     this.score = 0;
     this.kills = 0;
+    this.shotsFired = 0;
+    this.shotsHit = 0;
     this.fireCooldown = 0;
     this.dryFireCooldown = 0;
-    this.fireInterval = 0.135;
+    this.fireInterval = WEAPONS[0].fireInterval;
     this.isReloading = false;
     this.reloadTimer = 0;
-    this.reloadDuration = 1.5;
+    this.reloadDuration = WEAPONS[0].reloadDuration;
     this.hitmarkerTimer = 0;
     this.shakeIntensity = 0;
 
@@ -78,8 +85,26 @@ export class GameEngine {
       onSpawnShatter: (pos) => this._spawnShatter(pos),
     });
 
+    // Training Ground Manager
+    this.trainingRange = new TrainingRange(this.scene, this.sound, {
+      onTargetDestroyed: (isHeadshot) => {
+        this.kills += 1;
+        this.score += isHeadshot ? 150 : 100;
+      },
+      onSpawnSparks: (pos, color, count) => this._spawnSparks(pos, color, count),
+      onSpawnShatter: (pos) => this._spawnShatter(pos),
+    });
+
     // Control inputs
     this.debugMode = false;
+    this.gamepadMode = false;
+    this.gamepadConnected = false;
+    this.gamepadName = '';
+    this.onGamepadChange = null;
+    this._prevPadReload = false;
+    this._prevPadStart = false;
+    this._prevPadNextWeapon = false;
+    this._prevPadPrevWeapon = false;
     this.active = false;
     this.gestureInput = {
       moveX: 0,
@@ -116,11 +141,22 @@ export class GameEngine {
     });
 
     window.addEventListener('keydown', (e) => {
+      if (e.code === 'Digit1') this.switchWeapon(0);
+      if (e.code === 'Digit2') this.switchWeapon(1);
+      if (e.code === 'Digit3') this.switchWeapon(2);
+      if (e.code === 'Digit4') this.switchWeapon(3);
       if (!this.debugMode) return;
       this.keys.add(e.code);
       if (e.code === 'KeyR') {
         this.triggerReload();
       }
+    });
+
+    window.addEventListener('wheel', (e) => {
+      if (!this.active || this.isDead) return;
+      const dir = e.deltaY > 0 ? 1 : -1;
+      const next = (this.weaponIndex + dir + WEAPONS.length) % WEAPONS.length;
+      this.switchWeapon(next);
     });
 
     window.addEventListener('keyup', (e) => {
@@ -154,6 +190,117 @@ export class GameEngine {
       this.pitch -= e.movementY * sens;
       this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch));
     });
+
+    window.addEventListener('gamepadconnected', (e) => {
+      this.gamepadConnected = true;
+      this.gamepadName = e.gamepad.id || 'Game Controller';
+      this.onGamepadChange?.({ connected: true, name: this.gamepadName });
+    });
+
+    window.addEventListener('gamepaddisconnected', () => {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const anyConnected = Array.from(pads).some((p) => p && p.connected);
+      this.gamepadConnected = anyConnected;
+      if (!anyConnected) {
+        this.gamepadName = '';
+        this.gamepadMode = false;
+      }
+      this.onGamepadChange?.({ connected: anyConnected, name: this.gamepadName });
+    });
+  }
+
+  setGamepadMode(enabled) {
+    this.gamepadMode = enabled;
+    if (enabled) {
+      this.setDebugMode(false);
+    }
+  }
+
+  _applyDeadzone(val, dz = 0.16) {
+    if (Math.abs(val) < dz) return 0;
+    const sign = Math.sign(val);
+    return sign * ((Math.abs(val) - dz) / (1 - dz));
+  }
+
+  _pollGamepad(dt) {
+    if (!navigator.getGamepads) return null;
+    const pads = navigator.getGamepads();
+    const pad = Array.from(pads).find((p) => p && p.connected);
+    if (!pad) return null;
+
+    if (!this.gamepadConnected) {
+      this.gamepadConnected = true;
+      this.gamepadName = pad.id || 'Game Controller';
+      this.onGamepadChange?.({ connected: true, name: this.gamepadName });
+    }
+
+    const lx = this._applyDeadzone(pad.axes[0] || 0);
+    const ly = this._applyDeadzone(pad.axes[1] || 0);
+    const rx = this._applyDeadzone(pad.axes[2] || 0);
+    const ry = this._applyDeadzone(pad.axes[3] || 0);
+
+    // D-pad fallback
+    const dpadUp = pad.buttons[12]?.pressed ? -1 : 0;
+    const dpadDown = pad.buttons[13]?.pressed ? 1 : 0;
+    const dpadLeft = pad.buttons[14]?.pressed ? -1 : 0;
+    const dpadRight = pad.buttons[15]?.pressed ? 1 : 0;
+
+    const moveX = lx !== 0 ? lx : dpadLeft + dpadRight;
+    const moveZ = ly !== 0 ? ly : dpadUp + dpadDown;
+
+    const rt = (pad.buttons[7]?.value ?? (pad.buttons[7]?.pressed ? 1 : 0)) > 0.25;
+    const lt = (pad.buttons[6]?.value ?? (pad.buttons[6]?.pressed ? 1 : 0)) > 0.25;
+    const reloadBtn = Boolean(pad.buttons[2]?.pressed || pad.buttons[5]?.pressed); // X/Square or R1/RB
+    const prevWeaponBtn = Boolean(pad.buttons[4]?.pressed); // LB / L1
+    const nextWeaponBtn = Boolean(pad.buttons[3]?.pressed); // Y / Triangle
+    const actionBtn = Boolean(pad.buttons[0]?.pressed || pad.buttons[9]?.pressed); // A/Cross or Start
+
+    // Auto-switch to gamepad mode on any active input
+    const hasActivity =
+      Math.abs(moveX) > 0 || Math.abs(moveZ) > 0 ||
+      Math.abs(rx) > 0 || Math.abs(ry) > 0 ||
+      rt || lt || reloadBtn || prevWeaponBtn || nextWeaponBtn || actionBtn;
+
+    if (hasActivity && !this.gamepadMode) {
+      this.gamepadMode = true;
+      this.debugMode = false;
+      this.onGamepadChange?.({ connected: true, name: this.gamepadName, active: true });
+    }
+
+    if (this.isDead && actionBtn && !this._prevPadStart) {
+      this.restartGame();
+    }
+    this._prevPadStart = actionBtn;
+
+    if (!this.gamepadMode) return null;
+
+    if (reloadBtn && !this._prevPadReload) {
+      this.triggerReload();
+    }
+    this._prevPadReload = reloadBtn;
+
+    if (nextWeaponBtn && !this._prevPadNextWeapon) {
+      this.switchWeapon((this.weaponIndex + 1) % WEAPONS.length);
+    }
+    this._prevPadNextWeapon = nextWeaponBtn;
+
+    if (prevWeaponBtn && !this._prevPadPrevWeapon) {
+      this.switchWeapon((this.weaponIndex - 1 + WEAPONS.length) % WEAPONS.length);
+    }
+    this._prevPadPrevWeapon = prevWeaponBtn;
+
+    // Right stick camera look (slower when ADS)
+    const lookSens = lt ? 1.45 : 2.55;
+    this.yaw -= rx * lookSens * dt;
+    this.pitch -= ry * (lookSens * 0.72) * dt;
+    this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch));
+
+    return {
+      moveX,
+      moveZ,
+      wantsFire: rt,
+      isADS: lt,
+    };
   }
 
   setDebugMode(enabled) {
@@ -180,21 +327,51 @@ export class GameEngine {
     this.sound.playReload();
   }
 
-  restartGame() {
+  switchWeapon(index) {
+    if (index < 0 || index >= WEAPONS.length || index === this.weaponIndex || this.isDead) return;
+    this.weaponAmmo[this.weaponIndex] = this.ammo;
+    this.weaponIndex = index;
+    const spec = WEAPONS[index];
+    this.maxAmmo = spec.maxAmmo;
+    this.ammo = this.weaponAmmo[index];
+    this.fireInterval = spec.fireInterval;
+    this.reloadDuration = spec.reloadDuration;
+    this.isReloading = false;
+    this.reloadTimer = 0;
+    this.weapon.stopReload();
+    this.weapon.setWeapon(spec.id);
+  }
+
+  setGameMode(mode) {
+    this.gameMode = mode === 'training' ? 'training' : 'battle';
     this.hp = this.maxHp;
     this.armor = this.maxArmor;
     this.isDead = false;
-    this.ammo = this.maxAmmo;
+    this.weaponAmmo = WEAPONS.map((w) => w.maxAmmo);
+    this.ammo = WEAPONS[this.weaponIndex].maxAmmo;
     this.isReloading = false;
     this.reloadTimer = 0;
     this.weapon.stopReload();
     this.score = 0;
     this.kills = 0;
+    this.shotsFired = 0;
+    this.shotsHit = 0;
     this.playerPos.set(0, 1.7, 17);
     this.yaw = 0;
     this.pitch = 0;
     this.yawOffset = 0;
-    this.enemyManager.reset();
+
+    if (this.gameMode === 'training') {
+      this.enemyManager.setActive(false);
+      this.trainingRange.setActive(true);
+    } else {
+      this.trainingRange.setActive(false);
+      this.enemyManager.setActive(true);
+    }
+  }
+
+  restartGame() {
+    this.setGameMode(this.gameMode);
   }
 
   start() {
@@ -238,7 +415,13 @@ export class GameEngine {
     let isADS = false;
 
     if (this.active && !this.isDead) {
-      if (this.debugMode) {
+      const padState = this._pollGamepad(dt);
+      if (this.gamepadMode && padState) {
+        moveX = padState.moveX;
+        moveZ = padState.moveZ;
+        wantsFire = padState.wantsFire;
+        isADS = padState.isADS;
+      } else if (this.debugMode) {
         if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) moveZ -= 1;
         if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) moveZ += 1;
         if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) moveX -= 1;
@@ -312,7 +495,8 @@ export class GameEngine {
     }
 
     // Camera FOV (ADS zoom) & Screen Shake
-    const targetFov = isADS && !this.isReloading ? this.adsFov : this.baseFov;
+    const curWeapon = WEAPONS[this.weaponIndex];
+    const targetFov = isADS && !this.isReloading ? curWeapon.adsFov : this.baseFov;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 12);
       this.camera.updateProjectionMatrix();
@@ -330,15 +514,21 @@ export class GameEngine {
     this.camera.rotation.set(this.pitch + shakeY, this.yaw + shakeX, 0, 'YXZ');
 
     // Update Weapon Viewmodel
+    const isScopedSniper = curWeapon.isSniper && isADS && !this.isReloading;
     const moveSpeedRatio = Math.min(1, Math.hypot(moveX, moveZ));
     this.weapon.update(dt, {
       isADS,
       moveSpeedRatio,
       reloadElapsedRatio: this.isReloading ? this.reloadTimer / this.reloadDuration : 0,
+      hideForScope: isScopedSniper,
     });
 
-    // Update Enemies, Barrels, Crates, VFX
-    this.enemyManager.update(dt, this.playerPos, this.active && !this.isDead);
+    // Update Enemies / Training Range, Barrels, Crates, VFX
+    if (this.gameMode === 'training') {
+      this.trainingRange.update(dt);
+    } else {
+      this.enemyManager.update(dt, this.playerPos, this.active && !this.isDead);
+    }
     this._updateBarrels(dt);
     this._updateCrates(dt);
     this._updateTracers(dt);
@@ -352,7 +542,14 @@ export class GameEngine {
     this._hudSyncTimer += dt;
     if (this._hudSyncTimer >= 0.033) {
       this._hudSyncTimer = 0;
+      const accuracy = this.shotsFired > 0 ? Math.round((this.shotsHit / this.shotsFired) * 100) : 100;
       this.onHudUpdate?.({
+        gameMode: this.gameMode,
+        weaponIndex: this.weaponIndex,
+        weaponName: curWeapon.name,
+        weaponCaliber: curWeapon.caliber,
+        isScopedSniper,
+        accuracy,
         ammo: this.ammo,
         maxAmmo: this.maxAmmo,
         score: this.score,
@@ -395,55 +592,75 @@ export class GameEngine {
   }
 
   _fireShot(isADS) {
+    const spec = WEAPONS[this.weaponIndex];
     this.ammo--;
+    this.shotsFired++;
     this.weapon.triggerFire();
-    this.sound.playGunshot();
-    this.shakeIntensity = isADS ? 0.008 : 0.014;
-
-    this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    this.sound.playGunshot(spec.id);
+    this.shakeIntensity = isADS ? spec.recoil * 0.6 : spec.recoil;
 
     const rayTargets = [
       ...this.enemyManager.getHitMeshes(),
+      ...this.trainingRange.getHitMeshes(),
       ...this.barrels.filter((b) => b.alive).map((b) => b.hitMesh),
       ...this.physicsCrates.map((c) => c.mesh),
       ...this.shootableStaticMeshes,
     ];
 
-    const hits = this.raycaster.intersectObjects(rayTargets, false);
     const muzzlePos = this.weapon.getMuzzleWorldPosition();
-    let endPoint = new THREE.Vector3();
+    let anyHit = false;
 
-    if (hits.length > 0) {
-      const hit = hits[0];
-      endPoint.copy(hit.point);
-      const obj = hit.object;
+    for (let p = 0; p < spec.pellets; p++) {
+      const spreadScale = isADS ? spec.spread * 0.45 : spec.spread;
+      const sx = (Math.random() - 0.5) * spreadScale * 2;
+      const sy = (Math.random() - 0.5) * spreadScale * 2;
+      this.raycaster.setFromCamera(new THREE.Vector2(sx, sy), this.camera);
 
-      if (obj.userData.enemy) {
-        const dmg = obj.userData.isHead ? 2 : 1;
-        this.hitmarkerTimer = 0.14;
-        if (obj.userData.isHead) this.score += 25;
-        this.enemyManager.damageEnemy(obj.userData.enemy, dmg, hit.point);
-      } else if (obj.userData.barrel) {
-        this.hitmarkerTimer = 0.14;
-        this._detonateBarrel(obj.userData.barrel);
-      } else {
-        const crate = this.physicsCrates.find((c) => c.mesh === obj);
-        if (crate) {
-          const dir = this.raycaster.ray.direction.clone();
-          crate.velocity.addScaledVector(dir, 9.5);
-          crate.velocity.y += 3.2;
-          crate.angVel.set((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
-          crate.grounded = false;
-          this._spawnSparks(hit.point, 0xfbbf24, 7);
+      const hits = this.raycaster.intersectObjects(rayTargets, false);
+      const endPoint = new THREE.Vector3();
+
+      if (hits.length > 0) {
+        const hit = hits[0];
+        endPoint.copy(hit.point);
+        const obj = hit.object;
+
+        if (obj.userData.enemy) {
+          anyHit = true;
+          const dmg = obj.userData.isHead ? spec.headDamage : spec.damage;
+          this.hitmarkerTimer = 0.14;
+          if (obj.userData.isHead) this.score += 25;
+          this.enemyManager.damageEnemy(obj.userData.enemy, dmg, hit.point);
+        } else if (obj.userData.trainingTarget) {
+          anyHit = true;
+          const dmg = obj.userData.isHead ? spec.headDamage : spec.damage;
+          this.hitmarkerTimer = 0.14;
+          if (obj.userData.isHead) this.score += 25;
+          this.trainingRange.damageTarget(obj.userData.trainingTarget, dmg, hit.point);
+        } else if (obj.userData.barrel) {
+          anyHit = true;
+          this.hitmarkerTimer = 0.14;
+          this._detonateBarrel(obj.userData.barrel);
         } else {
-          this._spawnSparks(hit.point, 0xfde047, 5);
+          const crate = this.physicsCrates.find((c) => c.mesh === obj);
+          if (crate) {
+            const dir = this.raycaster.ray.direction.clone();
+            crate.velocity.addScaledVector(dir, 9.5);
+            crate.velocity.y += 3.2;
+            crate.angVel.set((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+            crate.grounded = false;
+            this._spawnSparks(hit.point, 0xfbbf24, 5);
+          } else {
+            this._spawnSparks(hit.point, 0xfde047, 4);
+          }
         }
+      } else {
+        endPoint.copy(this.raycaster.ray.origin).addScaledVector(this.raycaster.ray.direction, 75);
       }
-    } else {
-      endPoint.copy(this.raycaster.ray.origin).addScaledVector(this.raycaster.ray.direction, 70);
+
+      this._spawnTracer(muzzlePos, endPoint);
     }
 
-    this._spawnTracer(muzzlePos, endPoint);
+    if (anyHit) this.shotsHit++;
   }
 
   _detonateBarrel(barrel) {

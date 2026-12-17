@@ -33,46 +33,52 @@ export class SoundEngine {
     return buffer;
   }
 
-  playGunshot() {
+  playGunshot(weaponId = 'm416') {
     if (this.muted) return;
     this.init();
     if (!this.ctx) return;
 
     const now = this.ctx.currentTime;
+    const isSniper = weaponId === 'awm';
+    const isShotgun = weaponId === 's12k';
+    const isAKM = weaponId === 'akm';
 
-    // 1. Crisp crack (bandpass-filtered noise burst)
+    const dur = isSniper ? 0.32 : isShotgun ? 0.26 : 0.15;
+    const crackFreq = isSniper ? 950 : isShotgun ? 750 : isAKM ? 1100 : 1450;
+
+    // 1. Crisp crack
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1400, now);
-    filter.frequency.exponentialRampToValueAtTime(320, now + 0.14);
-    filter.Q.value = 0.8;
+    filter.frequency.setValueAtTime(crackFreq, now);
+    filter.frequency.exponentialRampToValueAtTime(220, now + dur);
+    filter.Q.value = isSniper ? 1.1 : 0.8;
 
     const noiseGain = this.ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.45, now);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    noiseGain.gain.setValueAtTime(isSniper || isShotgun ? 0.65 : 0.45, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
     noise.connect(filter);
     filter.connect(noiseGain);
     noiseGain.connect(this.ctx.destination);
     noise.start(now);
-    noise.stop(now + 0.16);
+    noise.stop(now + dur + 0.02);
 
-    // 2. Low-end punch (pitch-dropping sine/triangle)
+    // 2. Low-end punch
     const osc = this.ctx.createOscillator();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(165, now);
-    osc.frequency.exponentialRampToValueAtTime(38, now + 0.09);
+    osc.frequency.setValueAtTime(isSniper ? 130 : isShotgun ? 115 : 165, now);
+    osc.frequency.exponentialRampToValueAtTime(32, now + (isSniper ? 0.18 : 0.1));
 
     const oscGain = this.ctx.createGain();
-    oscGain.gain.setValueAtTime(0.55, now);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    oscGain.gain.setValueAtTime(isSniper || isShotgun ? 0.72 : 0.55, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + (isSniper ? 0.2 : 0.11));
 
     osc.connect(oscGain);
     oscGain.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.11);
+    osc.stop(now + (isSniper ? 0.22 : 0.12));
   }
 
   playDryFire() {
