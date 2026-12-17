@@ -1,27 +1,28 @@
-# Gesture Strike — 3D Tactical FPS
+# Gesture Strike — 3D Minecraft FPS
 
-![Gesture Strike Gameplay](./assets/gameplay-preview.jpg)
+![Gesture Strike Minecraft Gameplay](./assets/gameplay-preview.jpg)
 
-A playable 3D First-Person Shooter web application built with **Three.js**, **MediaPipe Tasks Vision (`@mediapipe/tasks-vision`)**, and **Vite**, playable with **Webcam Hand Gestures**, any **Game Controller** (Xbox / PlayStation / USB), or **Keyboard & Mouse**.
+A playable 3D Minecraft-themed First-Person Shooter web application built with **Three.js**, **MediaPipe Tasks Vision (`@mediapipe/tasks-vision`)**, and **Vite**, playable with **Webcam Hand Gestures**, any **Game Controller** (Xbox / PlayStation / USB), or **Keyboard & Mouse**.
 
 ---
 
 ## Key Features
 
-- **PUBG-Style 3D Military Compound**: Earth/grass terrain with a central asphalt runway, shipping containers, concrete jersey barriers, sandbag bunkers, pine trees, distant hills, knockable wooden supply crates, and explosive red fuel barrels.
-- **4 Playable Weapons + 8x Scope**:
-  - **`1` M416 (`5.56mm AR`)**: `30` mag, balanced full-auto, crisp recoil.
-  - **`2` AKM (`7.62mm AR`)**: `30` mag, wood furniture, higher damage & kick.
-  - **`3` S12K (`12G Shotgun`)**: `8` mag, fires **7 pellets** per shot with spread.
-  - **`4` AWM (`.300 Sniper`)**: `5` mag, 1-shot kill power, and an **8x Scope** (`22°` FOV zoom) when aiming down sights.
+- **Minecraft Voxel World**: Daytime sky, square sun, blocky clouds, 16×16 pixelated grass blocks, cobblestone castle walls & bunkers, oak planks, voxel oak trees, knockable plank crates, and explosive **TNT blocks**.
+- **Minecraft Mobs**: Battle waves of **Zombies**, **Skeletons** (shooting Minecraft arrows), and **Creepers** (flashing and exploding at close range).
+- **4 Minecraft Weapons**:
+  - **`1` Diamond Sword (`MELEE / SLASH`)**: Diagonal slash swing with cyan slash wave (`9m` range, `3` dmg / `5` crit).
+  - **`2` Bow (`ARROWS`)**: `20` arrows, crisp bowstring twang, accurate mid/long-range shots (`2` dmg / `4` crit).
+  - **`3` Crossbow (`MULTISHOT x3`)**: `12` bolts, fires **3 arrows in a spread** per shot—great for clearing mobs.
+  - **`4` Trident (`IMPALING`)**: `5` charges, high-power aqua lance (`5` dmg / `10` crit) with **Zoom Scope** (`26°` FOV) when aiming down sights.
 - **Two Game Modes**:
-  - **Battle Mode (Waves)**: Fight escalating waves of 3D tactical soldiers firing tracer rounds while managing `100 HP` + `50 Armor`.
-  - **Training Ground**: Practice aim on static and moving range targets at `10m–40m` with zero incoming damage and live **Accuracy %** tracking.
+  - **Battle Mode (Waves)**: Fight escalating waves of Zombies, Skeletons, and Creepers while managing `100 HP` + `50 Armor`.
+  - **Training Ground**: Practice aim on static and moving pixelated bullseye targets at `10m–40m` with zero incoming damage and live **Accuracy %** tracking.
 - **Three Input Methods**:
   - **Dual-Zone Webcam Hand Gestures** with One-Euro aim smoothing and a bottom-right PiP skeleton overlay.
   - **Any Game Controller** via the HTML5 Gamepad API (auto-detected on any stick or button input).
   - **Keyboard / Mouse Debug Mode** for instant desktop play.
-- **Web Audio API Synthesizer**: Procedural weapon audio (distinct M416, AKM, S12K, and AWM shots), dry-fire clicks, 3-stage reload click-clacks, explosions, and hit dings with zero external audio files.
+- **Web Audio API Synthesizer**: Procedural SFX (sword swoosh, bow/crossbow twang, trident whoosh, TNT/Creeper explosions, and hit dings) with zero external audio files.
 
 ---
 
@@ -32,8 +33,8 @@ A playable 3D First-Person Shooter web application built with **Three.js**, **Me
 | :--- | :--- |
 | **Left Stick** (or **D-Pad**) | Move / Strafe |
 | **Right Stick** | 360° Aim / Look |
-| **`RT` / `R2`** | Fire |
-| **`LT` / `L2`** | Aim Down Sights / 8x Sniper Scope |
+| **`RT` / `R2`** | Attack / Fire |
+| **`LT` / `L2`** | Aim Down Sights / Trident Zoom |
 | **`R1` / `RB`** or **`X` / `Square`** | Reload |
 | **`L1` / `LB`** | Previous Weapon |
 | **`Y` / `Triangle`** | Next Weapon |
@@ -46,15 +47,15 @@ The mirrored webcam feed is split vertically down the center (`x = 0.5`):
   - **Closed Fist ✊**: Instant brake (`STOP`).
 - **Right Zone (Combat)**:
   - **Finger Gun 👉**: Smooth One-Euro aiming (hold near far-left/right edges to turn 360°).
-  - **Thumb Drop 👇**: Continuous fire while held.
-  - **Two-Finger Gun ✌️**: Aim Down Sights / 8x Sniper Scope.
+  - **Thumb Drop 👇**: Continuous attack/fire while held.
+  - **Two-Finger Gun ✌️**: Aim Down Sights / Trident Zoom.
   - **Full Open Hand 🖐**: Reload.
 
 ### 3. Keyboard / Mouse Debug Mode
 - **Click viewport**: Lock mouse pointer
 - **`W` `A` `S` `D` / Arrow Keys**: Move / Strafe
-- **Left Click**: Fire
-- **Right Click**: Aim Down Sights / 8x Sniper Scope
+- **Left Click**: Attack / Fire
+- **Right Click**: Aim Down Sights / Trident Zoom
 - **`1`–`4` or Mouse Wheel**: Switch Weapons
 - **`R`**: Reload
 
@@ -64,7 +65,7 @@ The mirrored webcam feed is split vertically down the center (`x = 0.5`):
 
 ```text
 ├── assets/
-│   └── gameplay-preview.jpg          # Gameplay screenshot
+│   └── gameplay-preview.jpg          # Minecraft gameplay screenshot
 ├── index.html                        # Full-screen canvas, HUD, weapon bar, PiP overlay
 ├── package.json                      # Vite, Three.js, @mediapipe/tasks-vision
 ├── vercel.json                       # Vercel Vite build & MediaPipe WASM headers
@@ -78,11 +79,11 @@ The mirrored webcam feed is split vertically down the center (`x = 0.5`):
     ├── audio/
     │   └── SoundEngine.js            # Web Audio API procedural SFX
     ├── game/
-    │   ├── ArenaBuilder.js           # PUBG-style military compound, crates, fuel barrels
-    │   ├── EnemyManager.js           # 3D tactical soldiers & wave AI
+    │   ├── ArenaBuilder.js           # Minecraft voxel arena, trees, crates, TNT blocks
+    │   ├── EnemyManager.js           # Minecraft Zombies, Skeletons, and Creepers
     │   ├── TrainingRange.js          # Training Ground targets & respawn logic
-    │   ├── WeaponCatalog.js          # M416, AKM, S12K, AWM weapon specs
-    │   ├── WeaponViewmodel.js        # 3D multi-weapon viewmodels, sway, recoil, ADS
+    │   ├── WeaponCatalog.js          # Diamond Sword, Bow, Crossbow, Trident specs
+    │   ├── WeaponViewmodel.js        # 3D voxel weapon viewmodels, swing, ADS, reload
     │   └── GameEngine.js             # Three.js loop, Gamepad API, ballistics, physics
     └── vision/
         ├── HandTracker.js            # MediaPipe Hands tracking, gestures, PiP overlay

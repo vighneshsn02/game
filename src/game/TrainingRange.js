@@ -1,32 +1,26 @@
 import * as THREE from 'three';
 
-function createBullseyeTex() {
-  const size = 256;
+function createBullseyePixelTex() {
+  const size = 16;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
 
-  const cx = size / 2;
-  const cy = size / 2;
-  const rings = [
-    { r: 124, color: '#f8fafc' },
-    { r: 96, color: '#1e293b' },
-    { r: 70, color: '#f8fafc' },
-    { r: 44, color: '#ef4444' },
-    { r: 18, color: '#facc15' },
-  ];
-
-  ctx.fillStyle = '#1e293b';
+  ctx.fillStyle = '#f8fafc';
   ctx.fillRect(0, 0, size, size);
-  for (const ring of rings) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, ring.r, 0, Math.PI * 2);
-    ctx.fillStyle = ring.color;
-    ctx.fill();
-  }
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(2, 2, 12, 12);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(4, 4, 8, 8);
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(5, 5, 6, 6);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(7, 7, 2, 2);
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -50,7 +44,7 @@ export class TrainingRange {
 
     this.targets = [];
     this.active = false;
-    this.bullseyeTex = createBullseyeTex();
+    this.bullseyeTex = createBullseyePixelTex();
     this.elapsed = 0;
 
     this._buildTargets();
@@ -58,30 +52,25 @@ export class TrainingRange {
   }
 
   _buildTargets() {
-    const standMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.4 });
-    const torsoMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.3 });
-    const plateMat = new THREE.MeshBasicMaterial({ map: this.bullseyeTex });
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4, metalness: 0.2 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x784d28, roughness: 0.85 });
+    const bodyMat = new THREE.MeshStandardMaterial({ map: this.bullseyeTex, roughness: 0.65 });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 });
 
     for (const spec of TRAINING_SPECS) {
       const group = new THREE.Group();
       group.position.set(spec.x, spec.y, spec.z);
 
-      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.24, 0.85, 12), standMat);
-      stand.position.y = 0.425;
-      stand.castShadow = true;
-      group.add(stand);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.9, 0.22), postMat);
+      post.position.y = 0.45;
+      post.castShadow = true;
+      group.add(post);
 
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.0, 0.22), torsoMat.clone());
-      body.position.y = 1.32;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.28), bodyMat.clone());
+      body.position.y = 1.35;
       body.castShadow = true;
       group.add(body);
 
-      const plate = new THREE.Mesh(new THREE.CircleGeometry(0.33, 24), plateMat);
-      plate.position.set(0, 1.32, 0.115);
-      group.add(plate);
-
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), headMat.clone());
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), headMat.clone());
       head.position.y = 2.06;
       head.castShadow = true;
       group.add(head);
@@ -92,7 +81,7 @@ export class TrainingRange {
         group,
         body,
         head,
-        hitMeshes: [body, plate, head],
+        hitMeshes: [body, head],
         baseX: spec.x,
         moveAmp: spec.moveAmp || 0,
         moveSpeed: spec.moveSpeed || 0,
@@ -106,8 +95,6 @@ export class TrainingRange {
 
       body.userData.trainingTarget = targetObj;
       body.userData.isHead = false;
-      plate.userData.trainingTarget = targetObj;
-      plate.userData.isHead = false;
       head.userData.trainingTarget = targetObj;
       head.userData.isHead = true;
 

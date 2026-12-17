@@ -616,6 +616,7 @@ export class GameEngine {
       const sy = (Math.random() - 0.5) * spreadScale * 2;
       this.raycaster.setFromCamera(new THREE.Vector2(sx, sy), this.camera);
 
+      this.raycaster.far = spec.range || 80;
       const hits = this.raycaster.intersectObjects(rayTargets, false);
       const endPoint = new THREE.Vector3();
 
@@ -654,10 +655,10 @@ export class GameEngine {
           }
         }
       } else {
-        endPoint.copy(this.raycaster.ray.origin).addScaledVector(this.raycaster.ray.direction, 75);
+        endPoint.copy(this.raycaster.ray.origin).addScaledVector(this.raycaster.ray.direction, spec.range || 75);
       }
 
-      this._spawnTracer(muzzlePos, endPoint);
+      this._spawnTracer(muzzlePos, endPoint, spec.isMelee || spec.isSniper ? 0x2dd4bf : 0xfef08a);
     }
 
     if (anyHit) this.shotsHit++;
@@ -711,12 +712,12 @@ export class GameEngine {
     }
   }
 
-  _spawnTracer(start, end) {
+  _spawnTracer(start, end, color = 0xfef08a) {
     const dist = start.distanceTo(end);
     if (dist < 0.2) return;
-    const geo = new THREE.CylinderGeometry(0.009, 0.009, dist, 6);
+    const geo = new THREE.CylinderGeometry(0.012, 0.012, dist, 6);
     geo.rotateX(Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 });
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.lerpVectors(start, end, 0.5);
     mesh.lookAt(end);

@@ -12,6 +12,80 @@ const SPAWN_POINTS = [
   new THREE.Vector3(15, 0, 2),
 ];
 
+function createMobPixelTex(drawFn) {
+  const size = 8;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  drawFn(ctx, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createZombieFaceTex() {
+  return createMobPixelTex((ctx) => {
+    ctx.fillStyle = '#538a3d';
+    ctx.fillRect(0, 0, 8, 8);
+    ctx.fillStyle = '#3b662a';
+    ctx.fillRect(0, 0, 8, 1);
+    ctx.fillRect(2, 6, 4, 1);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(1, 3, 2, 1);
+    ctx.fillRect(5, 3, 2, 1);
+  });
+}
+
+function createSkeletonFaceTex() {
+  return createMobPixelTex((ctx) => {
+    ctx.fillStyle = '#dcdcdc';
+    ctx.fillRect(0, 0, 8, 8);
+    ctx.fillStyle = '#b8b8b8';
+    ctx.fillRect(0, 0, 8, 1);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(1, 3, 2, 2);
+    ctx.fillRect(5, 3, 2, 2);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(3, 5, 2, 1);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(2, 6, 4, 1);
+  });
+}
+
+function createCreeperFaceTex() {
+  return createMobPixelTex((ctx) => {
+    const greens = ['#48a832', '#3c9128', '#5ec246', '#337d21'];
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        ctx.fillStyle = greens[(x * 3 + y * 5) % greens.length];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(1, 2, 2, 2);
+    ctx.fillRect(5, 2, 2, 2);
+    ctx.fillRect(3, 4, 2, 1);
+    ctx.fillRect(2, 5, 4, 2);
+    ctx.fillRect(2, 7, 1, 1);
+    ctx.fillRect(5, 7, 1, 1);
+  });
+}
+
+function createCreeperBodyTex() {
+  return createMobPixelTex((ctx) => {
+    const greens = ['#48a832', '#3c9128', '#5ec246', '#337d21'];
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        ctx.fillStyle = greens[(x * 7 + y * 3) % greens.length];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  });
+}
+
 export class EnemyManager {
   constructor(scene, colliders, soundEngine, callbacks) {
     this.scene = scene;
@@ -25,24 +99,23 @@ export class EnemyManager {
     this.waveCooldown = 0;
     this.active = true;
 
+    this.zombieFaceTex = createZombieFaceTex();
+    this.skeletonFaceTex = createSkeletonFaceTex();
+    this.creeperFaceTex = createCreeperFaceTex();
+    this.creeperBodyTex = createCreeperBodyTex();
+
     this.spawnWave(1);
   }
 
   setActive(enabled) {
     this.active = enabled;
-    for (const e of this.enemies) {
-      this.scene.remove(e.group);
-    }
+    for (const e of this.enemies) this.scene.remove(e.group);
     this.enemies = [];
-    for (const p of this.enemyProjectiles) {
-      this.scene.remove(p.mesh);
-    }
+    for (const p of this.enemyProjectiles) this.scene.remove(p.mesh);
     this.enemyProjectiles = [];
     this.wave = 1;
     this.waveCooldown = 0;
-    if (enabled) {
-      this.spawnWave(1);
-    }
+    if (enabled) this.spawnWave(1);
   }
 
   reset() {
@@ -53,120 +126,147 @@ export class EnemyManager {
     this.wave = waveNum;
     const count = Math.min(SPAWN_POINTS.length, 4 + waveNum);
     const pts = [...SPAWN_POINTS].sort(() => Math.random() - 0.5);
+    const types = ['zombie', 'skeleton', 'creeper'];
     for (let i = 0; i < count; i++) {
-      this._createSoldier(pts[i], waveNum, i % 3 === 0);
+      this._createMob(pts[i], waveNum, types[i % types.length]);
     }
   }
 
-  _createSoldier(spawnPos, waveNum, isHeavy) {
+  _createMob(spawnPos, waveNum, mobType) {
     const group = new THREE.Group();
     group.position.copy(spawnPos);
 
-    const camoMat = new THREE.MeshStandardMaterial({
-      color: isHeavy ? 0x3f4736 : 0x4b5340,
-      roughness: 0.78,
-    });
-    const vestMat = new THREE.MeshStandardMaterial({
-      color: isHeavy ? 0x1e242b : 0x2a3038,
-      roughness: 0.55,
-      metalness: 0.3,
-    });
-    const helmetMat = new THREE.MeshStandardMaterial({
-      color: isHeavy ? 0x181c20 : 0x363d45,
-      roughness: 0.45,
-      metalness: 0.5,
-    });
-    const visorMat = new THREE.MeshStandardMaterial({
-      color: 0x111827,
-      emissive: 0x991b1b,
-      emissiveIntensity: 0.65,
-      roughness: 0.2,
-    });
-    const gunMat = new THREE.MeshStandardMaterial({
-      color: 0x111418,
-      roughness: 0.35,
-      metalness: 0.85,
-    });
+    let head;
+    let torso;
+    const hitMeshes = [];
+    const legs = [];
+    let muzzleFlash = null;
 
-    // Legs
-    const legGeo = new THREE.CylinderGeometry(0.11, 0.09, 0.78, 10);
-    const leftLeg = new THREE.Mesh(legGeo, camoMat.clone());
-    leftLeg.position.set(-0.14, 0.39, 0);
-    leftLeg.castShadow = true;
-    group.add(leftLeg);
+    if (mobType === 'creeper') {
+      const bodyMat = new THREE.MeshStandardMaterial({ map: this.creeperBodyTex, roughness: 0.85 });
+      const faceMat = new THREE.MeshStandardMaterial({ map: this.creeperFaceTex, roughness: 0.85 });
+      const headMats = [bodyMat, bodyMat, bodyMat, bodyMat, faceMat, bodyMat];
 
-    const rightLeg = new THREE.Mesh(legGeo, camoMat.clone());
-    rightLeg.position.set(0.14, 0.39, 0);
-    rightLeg.castShadow = true;
-    group.add(rightLeg);
+      const legGeo = new THREE.BoxGeometry(0.24, 0.42, 0.24);
+      const legOffsets = [[-0.14, 0.21, 0.16], [0.14, 0.21, 0.16], [-0.14, 0.21, -0.16], [0.14, 0.21, -0.16]];
+      for (const [lx, ly, lz] of legOffsets) {
+        const leg = new THREE.Mesh(legGeo, bodyMat.clone());
+        leg.position.set(lx, ly, lz);
+        leg.castShadow = true;
+        group.add(leg);
+        legs.push(leg);
+        hitMeshes.push(leg);
+      }
 
-    // Torso / Level 2-3 Kevlar Vest
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.72, 0.32), vestMat.clone());
-    torso.position.set(0, 1.14, 0);
-    torso.castShadow = true;
-    group.add(torso);
+      torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.82, 0.3), bodyMat.clone());
+      torso.position.set(0, 0.83, 0);
+      torso.castShadow = true;
+      group.add(torso);
+      hitMeshes.push(torso);
 
-    // Shoulder pads
-    const padGeo = new THREE.BoxGeometry(0.16, 0.18, 0.28);
-    const leftPad = new THREE.Mesh(padGeo, camoMat);
-    leftPad.position.set(-0.34, 1.4, 0);
-    group.add(leftPad);
-    const rightPad = new THREE.Mesh(padGeo, camoMat);
-    rightPad.position.set(0.34, 1.4, 0);
-    group.add(rightPad);
+      head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), headMats);
+      head.position.set(0, 1.49, 0);
+      head.castShadow = true;
+      group.add(head);
+      hitMeshes.push(head);
+    } else {
+      const isSkeleton = mobType === 'skeleton';
+      const skinColor = isSkeleton ? 0xdcdcdc : 0x538a3d;
+      const shirtColor = isSkeleton ? 0xc8c8c8 : 0x0e9aa7;
+      const pantsColor = isSkeleton ? 0xb4b4b4 : 0x3b3f8c;
 
-    // Head + Ballistic Helmet (PUBG Spetsnaz-style for heavy)
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 14), helmetMat.clone());
-    head.position.set(0, 1.72, 0);
-    head.castShadow = true;
-    group.add(head);
+      const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.85 });
+      const faceMat = new THREE.MeshStandardMaterial({
+        map: isSkeleton ? this.skeletonFaceTex : this.zombieFaceTex,
+        roughness: 0.85,
+      });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.85 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.9 });
 
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.1), visorMat);
-    visor.position.set(0, 1.72, 0.16);
-    group.add(visor);
+      const legW = isSkeleton ? 0.14 : 0.22;
+      const legGeo = new THREE.BoxGeometry(legW, 0.72, legW);
+      const leftLeg = new THREE.Mesh(legGeo, pantsMat.clone());
+      leftLeg.position.set(-0.14, 0.36, 0);
+      leftLeg.castShadow = true;
+      group.add(leftLeg);
+      legs.push(leftLeg);
+      hitMeshes.push(leftLeg);
 
-    // Rifle
-    const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.11, 0.72), gunMat);
-    rifle.position.set(0.27, 1.22, 0.35);
-    rifle.castShadow = true;
-    group.add(rifle);
+      const rightLeg = new THREE.Mesh(legGeo, pantsMat.clone());
+      rightLeg.position.set(0.14, 0.36, 0);
+      rightLeg.castShadow = true;
+      group.add(rightLeg);
+      legs.push(rightLeg);
+      hitMeshes.push(rightLeg);
 
-    const muzzleFlash = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.09, 0),
-      new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
-    );
-    muzzleFlash.position.set(0.27, 1.24, 0.74);
-    muzzleFlash.visible = false;
-    group.add(muzzleFlash);
+      torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, isSkeleton ? 0.2 : 0.28), shirtMat);
+      torso.position.set(0, 1.08, 0);
+      torso.castShadow = true;
+      group.add(torso);
+      hitMeshes.push(torso);
 
-    // Floating HP bar
+      const armW = isSkeleton ? 0.12 : 0.2;
+      const armGeo = new THREE.BoxGeometry(armW, 0.2, 0.62);
+      const leftArm = new THREE.Mesh(armGeo, isSkeleton ? skinMat : shirtMat);
+      leftArm.position.set(-0.35, 1.28, 0.26);
+      leftArm.castShadow = true;
+      group.add(leftArm);
+
+      const rightArm = new THREE.Mesh(armGeo, isSkeleton ? skinMat : shirtMat);
+      rightArm.position.set(0.35, 1.28, 0.26);
+      rightArm.castShadow = true;
+      group.add(rightArm);
+
+      if (isSkeleton) {
+        const bowMat = new THREE.MeshStandardMaterial({ color: 0x784d28, roughness: 0.8 });
+        const bow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.14), bowMat);
+        bow.position.set(0.35, 1.32, 0.58);
+        group.add(bow);
+
+        muzzleFlash = new THREE.Mesh(
+          new THREE.BoxGeometry(0.1, 0.1, 0.1),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        muzzleFlash.position.set(0.35, 1.32, 0.68);
+        muzzleFlash.visible = false;
+        group.add(muzzleFlash);
+      }
+
+      const headMats = [skinMat, skinMat, skinMat, skinMat, faceMat, skinMat];
+      head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), headMats);
+      head.position.set(0, 1.68, 0);
+      head.castShadow = true;
+      group.add(head);
+      hitMeshes.push(head);
+    }
+
     const hpBg = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.7, 0.07),
+      new THREE.PlaneGeometry(0.7, 0.08),
       new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
     );
-    hpBg.position.set(0, 2.16, 0);
+    hpBg.position.set(0, 2.18, 0);
     group.add(hpBg);
 
     const hpFill = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.66, 0.045),
-      new THREE.MeshBasicMaterial({ color: isHeavy ? 0xf59e0b : 0xef4444, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(0.66, 0.05),
+      new THREE.MeshBasicMaterial({ color: mobType === 'creeper' ? 0x22c55e : 0xef4444, side: THREE.DoubleSide })
     );
-    hpFill.position.set(0, 2.16, 0.005);
+    hpFill.position.set(0, 2.18, 0.005);
     group.add(hpFill);
 
     this.scene.add(group);
 
-    const maxHp = (isHeavy ? 5 : 3) + Math.floor((waveNum - 1) / 2);
+    const maxHp = mobType === 'creeper' ? 2 + Math.floor(waveNum / 3) : 3 + Math.floor((waveNum - 1) / 2);
     const enemy = {
+      mobType,
       group,
       torso,
       head,
-      leftLeg,
-      rightLeg,
+      legs,
       muzzleFlash,
       hpBg,
       hpFill,
-      hitMeshes: [torso, head, leftLeg, rightLeg],
+      hitMeshes,
       maxHp,
       hp: maxHp,
       alive: true,
@@ -174,19 +274,17 @@ export class EnemyManager {
       muzzleTimer: 0,
       walkPhase: Math.random() * Math.PI * 2,
       strafeDir: Math.random() > 0.5 ? 1 : -1,
-      strafeTimer: 1.4 + Math.random() * 2.0,
-      fireCooldown: 1.0 + Math.random() * 1.4,
-      speed: (isHeavy ? 2.1 : 2.7) + Math.min(1.4, waveNum * 0.14),
+      strafeTimer: 1.4 + Math.random() * 1.8,
+      fireCooldown: 1.1 + Math.random() * 1.4,
+      meleeCooldown: 0.8,
+      fuseTimer: 0,
+      speed: mobType === 'creeper' ? 3.2 : mobType === 'zombie' ? 2.6 : 2.1,
     };
 
-    torso.userData.enemy = enemy;
-    torso.userData.isHead = false;
-    leftLeg.userData.enemy = enemy;
-    leftLeg.userData.isHead = false;
-    rightLeg.userData.enemy = enemy;
-    rightLeg.userData.isHead = false;
-    head.userData.enemy = enemy;
-    head.userData.isHead = true;
+    for (const m of hitMeshes) {
+      m.userData.enemy = enemy;
+      m.userData.isHead = m === head;
+    }
 
     this.enemies.push(enemy);
   }
@@ -213,19 +311,18 @@ export class EnemyManager {
       enemy.alive = false;
       this.scene.remove(enemy.group);
       this.sound.playHitDing(true);
-      this.callbacks.onSpawnShatter(enemy.group.position.clone().add(new THREE.Vector3(0, 1.1, 0)));
+      this.callbacks.onSpawnShatter(enemy.group.position.clone().add(new THREE.Vector3(0, 1.0, 0)));
       this.callbacks.onEnemyKilled(dmg > 1);
     } else {
       this.sound.playHitDing(false);
-      this.callbacks.onSpawnSparks(hitPoint, 0xef4444, 8);
+      this.callbacks.onSpawnSparks(hitPoint, enemy.mobType === 'creeper' ? 0x48a832 : 0xef4444, 8);
     }
   }
 
-  explodeAt(origin, radius = 7.0) {
+  explodeAt(origin, radius = 6.5) {
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      const dist = e.group.position.distanceTo(origin);
-      if (dist <= radius) {
+      if (e.group.position.distanceTo(origin) <= radius) {
         this.damageEnemy(e, 5, e.group.position.clone().add(new THREE.Vector3(0, 1, 0)));
       }
     }
@@ -244,22 +341,27 @@ export class EnemyManager {
       const targetYaw = Math.atan2(toPlayer.x, toPlayer.z);
       e.group.rotation.y = targetYaw;
 
-      e.hpBg.lookAt(playerPos.x, e.group.position.y + 2.16, playerPos.z);
-      e.hpFill.lookAt(playerPos.x, e.group.position.y + 2.16, playerPos.z);
+      e.hpBg.lookAt(playerPos.x, e.group.position.y + 2.18, playerPos.z);
+      e.hpFill.lookAt(playerPos.x, e.group.position.y + 2.18, playerPos.z);
 
       e.strafeTimer -= dt;
       if (e.strafeTimer <= 0) {
         e.strafeDir *= -1;
-        e.strafeTimer = 1.4 + Math.random() * 2.0;
+        e.strafeTimer = 1.4 + Math.random() * 1.8;
       }
 
       const forward = new THREE.Vector3(Math.sin(targetYaw), 0, Math.cos(targetYaw));
       const right = new THREE.Vector3(Math.cos(targetYaw), 0, -Math.sin(targetYaw));
       const moveVec = new THREE.Vector3();
 
-      if (flatDist > 15) moveVec.addScaledVector(forward, 0.85);
-      else if (flatDist < 6.5) moveVec.addScaledVector(forward, -0.5);
-      moveVec.addScaledVector(right, e.strafeDir * 0.75);
+      if (e.mobType === 'skeleton') {
+        if (flatDist > 16) moveVec.addScaledVector(forward, 0.8);
+        else if (flatDist < 7) moveVec.addScaledVector(forward, -0.5);
+        moveVec.addScaledVector(right, e.strafeDir * 0.8);
+      } else if (flatDist > 1.8) {
+        moveVec.addScaledVector(forward, 0.95);
+        moveVec.addScaledVector(right, e.strafeDir * 0.25);
+      }
 
       if (moveVec.lengthSq() > 0.01 && playerActive) {
         moveVec.normalize().multiplyScalar(e.speed * dt);
@@ -274,30 +376,52 @@ export class EnemyManager {
           e.strafeDir *= -1;
         }
 
-        e.walkPhase += dt * 9;
-        e.leftLeg.rotation.x = Math.sin(e.walkPhase) * 0.45;
-        e.rightLeg.rotation.x = -Math.sin(e.walkPhase) * 0.45;
+        e.walkPhase += dt * 10;
+        for (let i = 0; i < e.legs.length; i++) {
+          e.legs[i].rotation.x = Math.sin(e.walkPhase + (i % 2 === 0 ? 0 : Math.PI)) * 0.5;
+        }
       }
 
       if (playerActive) {
-        e.fireCooldown -= dt;
-        if (e.fireCooldown <= 0 && flatDist < 36) {
-          e.fireCooldown = Math.max(0.85, 2.2 - this.wave * 0.12) + Math.random() * 0.9;
-          this._fireAtPlayer(e, playerPos);
+        if (e.mobType === 'skeleton') {
+          e.fireCooldown -= dt;
+          if (e.fireCooldown <= 0 && flatDist < 34) {
+            e.fireCooldown = Math.max(1.0, 2.3 - this.wave * 0.12) + Math.random() * 0.9;
+            this._fireArrow(e, playerPos);
+          }
+        } else if (e.mobType === 'creeper') {
+          if (flatDist < 2.8) {
+            e.fuseTimer += dt;
+            e.flashTimer = 0.08;
+            if (e.fuseTimer >= 0.75) {
+              e.alive = false;
+              this.scene.remove(e.group);
+              this.sound.playExplosion();
+              this.callbacks.onSpawnShatter(e.group.position.clone().add(new THREE.Vector3(0, 1.0, 0)));
+              this.callbacks.onPlayerDamage(22);
+              this.callbacks.onEnemyKilled(false);
+            }
+          } else {
+            e.fuseTimer = Math.max(0, e.fuseTimer - dt);
+          }
+        } else if (e.mobType === 'zombie') {
+          if (flatDist < 2.2) {
+            e.meleeCooldown -= dt;
+            if (e.meleeCooldown <= 0) {
+              e.meleeCooldown = 1.0;
+              this.callbacks.onPlayerDamage(10);
+            }
+          }
         }
       }
 
       if (e.flashTimer > 0) {
         e.flashTimer -= dt;
         e.torso.material.emissive.setHex(0xffffff);
-        e.head.material.emissive.setHex(0xffffff);
-        if (e.flashTimer <= 0) {
-          e.torso.material.emissive.setHex(0x000000);
-          e.head.material.emissive.setHex(0x000000);
-        }
+        if (e.flashTimer <= 0) e.torso.material.emissive.setHex(0x000000);
       }
 
-      if (e.muzzleTimer > 0) {
+      if (e.muzzleFlash && e.muzzleTimer > 0) {
         e.muzzleTimer -= dt;
         if (e.muzzleTimer <= 0) e.muzzleFlash.visible = false;
       }
@@ -316,29 +440,34 @@ export class EnemyManager {
     }
   }
 
-  _fireAtPlayer(enemy, playerPos) {
-    enemy.muzzleFlash.visible = true;
-    enemy.muzzleTimer = 0.08;
+  _fireArrow(enemy, playerPos) {
+    if (enemy.muzzleFlash) {
+      enemy.muzzleFlash.visible = true;
+      enemy.muzzleTimer = 0.08;
+    }
 
     const origin = enemy.group.position.clone().add(new THREE.Vector3(0, 1.35, 0));
     const target = playerPos.clone().add(
-      new THREE.Vector3(
-        (Math.random() - 0.5) * 1.15,
-        (Math.random() - 0.5) * 0.55 - 0.12,
-        (Math.random() - 0.5) * 1.15
-      )
+      new THREE.Vector3((Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 0.5 - 0.1, (Math.random() - 0.5) * 1.1)
     );
     const dir = target.sub(origin).normalize();
 
-    const geo = new THREE.CylinderGeometry(0.024, 0.024, 0.9, 6);
-    geo.rotateX(Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.copy(origin);
-    mesh.lookAt(origin.clone().add(dir));
-    this.scene.add(mesh);
+    const arrowGroup = new THREE.Group();
+    const shaft = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, 0.04, 0.75),
+      new THREE.MeshBasicMaterial({ color: 0xa16207 })
+    );
+    const tip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.08, 0.12),
+      new THREE.MeshBasicMaterial({ color: 0x94a3b8 })
+    );
+    tip.position.z = 0.38;
+    arrowGroup.add(shaft, tip);
+    arrowGroup.position.copy(origin);
+    arrowGroup.lookAt(origin.clone().add(dir));
+    this.scene.add(arrowGroup);
 
-    this.enemyProjectiles.push({ mesh, vel: dir.multiplyScalar(29), life: 2.0 });
+    this.enemyProjectiles.push({ mesh: arrowGroup, vel: dir.multiplyScalar(25), life: 2.2 });
   }
 
   _updateProjectiles(dt, playerPos, playerActive) {
@@ -353,13 +482,11 @@ export class EnemyManager {
         remove = true;
       }
       if (!remove && this._collides(p.mesh.position.x, p.mesh.position.z, p.mesh.position.y - 0.2)) {
-        this.callbacks.onSpawnSparks(p.mesh.position.clone(), 0xff4500, 4);
+        this.callbacks.onSpawnSparks(p.mesh.position.clone(), 0xd97706, 4);
         remove = true;
       }
       if (remove) {
         this.scene.remove(p.mesh);
-        p.mesh.geometry.dispose();
-        p.mesh.material.dispose();
         this.enemyProjectiles.splice(i, 1);
       }
     }

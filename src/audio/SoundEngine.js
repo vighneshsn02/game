@@ -33,52 +33,60 @@ export class SoundEngine {
     return buffer;
   }
 
-  playGunshot(weaponId = 'm416') {
+  playGunshot(weaponId = 'sword') {
     if (this.muted) return;
     this.init();
     if (!this.ctx) return;
 
     const now = this.ctx.currentTime;
-    const isSniper = weaponId === 'awm';
-    const isShotgun = weaponId === 's12k';
-    const isAKM = weaponId === 'akm';
 
-    const dur = isSniper ? 0.32 : isShotgun ? 0.26 : 0.15;
-    const crackFreq = isSniper ? 950 : isShotgun ? 750 : isAKM ? 1100 : 1450;
+    if (weaponId === 'sword') {
+      // Crisp melee swoosh
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1600, now);
+      filter.frequency.exponentialRampToValueAtTime(320, now + 0.14);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.35, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start(now);
+      noise.stop(now + 0.16);
+      return;
+    }
 
-    // 1. Crisp crack
-    const noise = this.ctx.createBufferSource();
-    noise.buffer = this.noiseBuffer;
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(crackFreq, now);
-    filter.frequency.exponentialRampToValueAtTime(220, now + dur);
-    filter.Q.value = isSniper ? 1.1 : 0.8;
+    if (weaponId === 'bow' || weaponId === 'crossbow') {
+      // Bowstring twang
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(weaponId === 'crossbow' ? 420 : 280, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.4, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.16);
+      return;
+    }
 
-    const noiseGain = this.ctx.createGain();
-    noiseGain.gain.setValueAtTime(isSniper || isShotgun ? 0.65 : 0.45, now);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-    noise.connect(filter);
-    filter.connect(noiseGain);
-    noiseGain.connect(this.ctx.destination);
-    noise.start(now);
-    noise.stop(now + dur + 0.02);
-
-    // 2. Low-end punch
+    // Trident electric aqua whoosh
     const osc = this.ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(isSniper ? 130 : isShotgun ? 115 : 165, now);
-    osc.frequency.exponentialRampToValueAtTime(32, now + (isSniper ? 0.18 : 0.1));
-
-    const oscGain = this.ctx.createGain();
-    oscGain.gain.setValueAtTime(isSniper || isShotgun ? 0.72 : 0.55, now);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, now + (isSniper ? 0.2 : 0.11));
-
-    osc.connect(oscGain);
-    oscGain.connect(this.ctx.destination);
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.25);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + (isSniper ? 0.22 : 0.12));
+    osc.stop(now + 0.27);
   }
 
   playDryFire() {

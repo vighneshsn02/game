@@ -1,158 +1,136 @@
 import * as THREE from 'three';
 
-function createTerrainTexture(repeatX = 18, repeatY = 22) {
-  const size = 512;
+function createPixelTexture(drawFn, repeatX = 1, repeatY = 1) {
+  const size = 16;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-
-  // Olive-earth tactical base
-  ctx.fillStyle = '#3b4232';
-  ctx.fillRect(0, 0, size, size);
-
-  // Subtle dirt & grass noise
-  for (let i = 0; i < 9000; i++) {
-    const x = Math.random() * size;
-    const y = Math.random() * size;
-    const r = Math.random();
-    if (r < 0.4) ctx.fillStyle = 'rgba(42, 48, 35, 0.55)';
-    else if (r < 0.75) ctx.fillStyle = 'rgba(78, 86, 62, 0.45)';
-    else ctx.fillStyle = 'rgba(92, 82, 60, 0.4)';
-    ctx.fillRect(x, y, 3, 3);
-  }
+  drawFn(ctx, size);
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-function createConcreteTexture(baseHex = '#575c63', hazardStripe = false, repeat = 2) {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, size, size);
-
-  for (let i = 0; i < 2800; i++) {
-    const x = Math.random() * size;
-    const y = Math.random() * size;
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.09)';
-    ctx.fillRect(x, y, 2, 2);
-  }
-
-  if (hazardStripe) {
-    ctx.fillStyle = '#eab308';
-    ctx.fillRect(0, size - 24, size, 24);
-    ctx.fillStyle = '#111827';
-    for (let x = -size; x < size * 2; x += 32) {
-      ctx.beginPath();
-      ctx.moveTo(x, size - 24);
-      ctx.lineTo(x + 16, size - 24);
-      ctx.lineTo(x + 4, size);
-      ctx.lineTo(x - 12, size);
-      ctx.closePath();
-      ctx.fill();
+function drawNoisePixels(ctx, size, palette) {
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      ctx.fillStyle = palette[Math.floor(Math.random() * palette.length)];
+      ctx.fillRect(x, y, 1, 1);
     }
   }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(repeat, repeat);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
 }
 
-function createContainerTexture(baseColor, accentColor) {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = baseColor;
-  ctx.fillRect(0, 0, size, size);
-
-  for (let x = 0; x < size; x += 14) {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
-    ctx.fillRect(x, 0, 5, size);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.fillRect(x + 5, 0, 2, size);
-  }
-
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(0, 0, size, size);
-
-  ctx.fillStyle = accentColor;
-  ctx.fillRect(16, 20, 62, 12);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+function createGrassTopTex(repeatX = 1, repeatY = 1) {
+  return createPixelTexture((ctx, s) => {
+    drawNoisePixels(ctx, s, ['#5d9b37', '#67a83d', '#518b2f', '#72b546', '#4b822a']);
+  }, repeatX, repeatY);
 }
 
-function createWoodCrateTexture() {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
+function createGrassSideTex(repeatX = 1, repeatY = 1) {
+  return createPixelTexture((ctx, s) => {
+    drawNoisePixels(ctx, s, ['#866043', '#79553a', '#6b4931', '#916a4c']);
+    for (let x = 0; x < s; x++) {
+      const drop = 3 + ((x * 7) % 3);
+      for (let y = 0; y < drop; y++) {
+        ctx.fillStyle = y === 0 ? '#67a83d' : '#559133';
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }, repeatX, repeatY);
+}
 
-  ctx.fillStyle = '#7c5836';
-  ctx.fillRect(0, 0, size, size);
+function createCobbleTex(repeatX = 1, repeatY = 1) {
+  return createPixelTexture((ctx, s) => {
+    drawNoisePixels(ctx, s, ['#7d7d7d', '#6e6e6e', '#8b8b8b', '#5e5e5e', '#969696']);
+    ctx.fillStyle = '#4a4a4a';
+    for (let y = 0; y < s; y += 4) ctx.fillRect(0, y, s, 1);
+    for (let x = 0; x < s; x += 5) ctx.fillRect(x, 0, 1, s);
+  }, repeatX, repeatY);
+}
 
-  ctx.strokeStyle = '#4e351e';
-  ctx.lineWidth = 4;
-  for (let y = 0; y < size; y += 42) {
-    ctx.strokeRect(0, y, size, 42);
-  }
-  ctx.lineWidth = 16;
-  ctx.strokeStyle = '#634326';
-  ctx.strokeRect(8, 8, size - 16, size - 16);
-  ctx.beginPath();
-  ctx.moveTo(12, 12);
-  ctx.lineTo(size - 12, size - 12);
-  ctx.stroke();
+function createWoodPlankTex(repeatX = 1, repeatY = 1) {
+  return createPixelTexture((ctx, s) => {
+    drawNoisePixels(ctx, s, ['#b8945f', '#a6824e', '#c49f68', '#997544']);
+    ctx.fillStyle = '#73552d';
+    for (let y = 0; y < s; y += 4) ctx.fillRect(0, y, s, 1);
+    ctx.fillRect(7, 0, 1, 4);
+    ctx.fillRect(12, 4, 1, 4);
+    ctx.fillRect(3, 8, 1, 4);
+    ctx.fillRect(10, 12, 1, 4);
+  }, repeatX, repeatY);
+}
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+function createOakLogTex() {
+  return createPixelTexture((ctx, s) => {
+    drawNoisePixels(ctx, s, ['#6b5133', '#5c4429', '#785c3a', '#4f3a22']);
+    ctx.fillStyle = '#3d2c19';
+    for (let x = 2; x < s; x += 4) ctx.fillRect(x, 0, 1, s);
+  });
+}
+
+function createLeavesTex() {
+  return createPixelTexture((ctx, s) => {
+    drawNoisePixels(ctx, s, ['#3c7a24', '#2e6319', '#498c2e', '#245212']);
+  });
+}
+
+function createTntSideTex() {
+  return createPixelTexture((ctx, s) => {
+    for (let x = 0; x < s; x++) {
+      ctx.fillStyle = x % 2 === 0 ? '#db3223' : '#b82518';
+      ctx.fillRect(x, 0, 1, s);
+    }
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 5, s, 6);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(2, 6, 3, 1);
+    ctx.fillRect(3, 6, 1, 4);
+    ctx.fillRect(6, 6, 1, 4);
+    ctx.fillRect(7, 7, 1, 1);
+    ctx.fillRect(8, 8, 1, 1);
+    ctx.fillRect(9, 6, 1, 4);
+    ctx.fillRect(11, 6, 3, 1);
+    ctx.fillRect(12, 6, 1, 4);
+  });
+}
+
+function createTntTopTex() {
+  return createPixelTexture((ctx, s) => {
+    drawNoisePixels(ctx, s, ['#db3223', '#b82518']);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(5, 5, 6, 6);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(6, 6, 4, 4);
+  });
 }
 
 export class ArenaBuilder {
-  /**
-   * Builds a realistic PUBG-style Military Base / Erangel tactical compound.
-   */
   static build(scene) {
     const colliders = [];
     const shootableStaticMeshes = [];
     const physicsCrates = [];
     const barrels = [];
 
-    // Golden-hour PUBG sky & atmospheric haze
-    scene.background = new THREE.Color(0x88a7c4);
-    scene.fog = new THREE.FogExp2(0x98b2c9, 0.012);
+    scene.background = new THREE.Color(0x78a7ff);
+    scene.fog = new THREE.Fog(0xa8cbff, 34, 85);
 
-    // Lighting
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3b4232, 0.95);
+    const hemi = new THREE.HemisphereLight(0xeef6ff, 0x4b6b36, 1.05);
     scene.add(hemi);
 
-    const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.75);
-    sunLight.position.set(28, 36, 22);
+    const sunLight = new THREE.DirectionalLight(0xfffbe6, 1.45);
+    sunLight.position.set(24, 38, 18);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 2048;
     sunLight.shadow.mapSize.height = 2048;
     sunLight.shadow.camera.near = 2;
-    sunLight.shadow.camera.far = 115;
+    sunLight.shadow.camera.far = 110;
     sunLight.shadow.camera.left = -36;
     sunLight.shadow.camera.right = 36;
     sunLight.shadow.camera.top = 36;
@@ -160,29 +138,37 @@ export class ArenaBuilder {
     sunLight.shadow.bias = -0.0005;
     scene.add(sunLight);
 
-    // Natural Earth/Grass Ground (54 x 64)
+    const sunMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(7, 7),
+      new THREE.MeshBasicMaterial({ color: 0xfff8b8, fog: false })
+    );
+    sunMesh.position.set(24, 48, -48);
+    sunMesh.lookAt(0, 0, 0);
+    scene.add(sunMesh);
+
+    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, fog: false });
+    const cloudCoords = [
+      [-22, 26, -24, 12, 1.5, 6],
+      [8, 28, -30, 14, 1.5, 7],
+      [26, 25, -10, 10, 1.5, 8],
+      [-14, 27, 12, 11, 1.5, 5],
+      [16, 26, 20, 13, 1.5, 6],
+    ];
+    for (const [cx, cy, cz, cw, ch, cd] of cloudCoords) {
+      const cloud = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, cd), cloudMat);
+      cloud.position.set(cx, cy, cz);
+      scene.add(cloud);
+    }
+
     const floorMat = new THREE.MeshStandardMaterial({
-      map: createTerrainTexture(18, 22),
-      roughness: 0.92,
-      metalness: 0.03,
+      map: createGrassTopTex(27, 32),
+      roughness: 0.95,
     });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(54, 64), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
     shootableStaticMeshes.push(floor);
-
-    // Central Asphalt Runway Road
-    const roadMat = new THREE.MeshStandardMaterial({
-      map: createConcreteTexture('#2c3038', false, 8),
-      roughness: 0.88,
-    });
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 62), roadMat);
-    road.rotation.x = -Math.PI / 2;
-    road.position.y = 0.01;
-    road.receiveShadow = true;
-    scene.add(road);
-    shootableStaticMeshes.push(road);
 
     const addStaticBox = (x, y, z, w, h, d, mat) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -203,102 +189,68 @@ export class ArenaBuilder {
       return mesh;
     };
 
-    // Military Compound Perimeter Walls
-    const wallMat = new THREE.MeshStandardMaterial({
-      map: createConcreteTexture('#4b5159', true, 6),
-      roughness: 0.86,
+    const wallCobbleMat = new THREE.MeshStandardMaterial({
+      map: createCobbleTex(14, 2),
+      roughness: 0.9,
     });
-    addStaticBox(0, 2.5, -32, 54, 5, 1.2, wallMat);
-    addStaticBox(0, 2.5, 32, 54, 5, 1.2, wallMat);
-    addStaticBox(-27, 2.5, 0, 1.2, 5, 64, wallMat);
-    addStaticBox(27, 2.5, 0, 1.2, 5, 64, wallMat);
+    addStaticBox(0, 2.5, -32, 54, 5, 1.5, wallCobbleMat);
+    addStaticBox(0, 2.5, 32, 54, 5, 1.5, wallCobbleMat);
+    addStaticBox(-27, 2.5, 0, 1.5, 5, 64, wallCobbleMat);
+    addStaticBox(27, 2.5, 0, 1.5, 5, 64, wallCobbleMat);
 
-    // Distant Hills / Mountains outside perimeter
-    const hillMat = new THREE.MeshStandardMaterial({ color: 0x3b473a, roughness: 0.95 });
-    const hillSpecs = [
-      [-35, 7, -45, 28, 16, 18],
-      [10, 9, -50, 34, 20, 20],
-      [38, 8, -36, 22, 18, 24],
-      [-42, 6, 8, 18, 14, 30],
-      [42, 7, 10, 18, 16, 30],
+    const grassBlockMats = [
+      new THREE.MeshStandardMaterial({ map: createGrassSideTex(2, 1), roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({ map: createGrassSideTex(2, 1), roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({ map: createGrassTopTex(4, 2), roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ map: createGrassSideTex(2, 1), roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({ map: createGrassSideTex(4, 1), roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({ map: createGrassSideTex(4, 1), roughness: 0.9 }),
     ];
-    for (const [hx, hy, hz, hw, hh, hd] of hillSpecs) {
-      const hill = new THREE.Mesh(new THREE.ConeGeometry(hw * 0.65, hh, 7), hillMat);
-      hill.position.set(hx, hy * 0.7, hz);
-      scene.add(hill);
-    }
 
-    // Military Shipping Containers (Blue, Olive, Rust)
-    const contBlue = new THREE.MeshStandardMaterial({
-      map: createContainerTexture('#1e3a5f', '#f8fafc'),
-      roughness: 0.55,
-      metalness: 0.35,
-    });
-    const contOlive = new THREE.MeshStandardMaterial({
-      map: createContainerTexture('#3d4a35', '#eab308'),
-      roughness: 0.6,
-      metalness: 0.3,
-    });
-    const contRust = new THREE.MeshStandardMaterial({
-      map: createContainerTexture('#7c2d12', '#f1f5f9'),
-      roughness: 0.6,
-      metalness: 0.3,
-    });
+    const cobbleCoverMat = new THREE.MeshStandardMaterial({ map: createCobbleTex(2, 1), roughness: 0.88 });
+    const plankMat = new THREE.MeshStandardMaterial({ map: createWoodPlankTex(2, 2), roughness: 0.8 });
 
-    addStaticBox(-12.5, 1.45, -4, 2.7, 2.9, 6.8, contRust);
-    addStaticBox(-12.5, 4.35, -4, 2.7, 2.9, 6.8, contOlive);
-    addStaticBox(12.5, 1.45, -7, 2.7, 2.9, 6.8, contBlue);
-    addStaticBox(-15, 1.45, -20, 6.8, 2.9, 2.7, contOlive);
-    addStaticBox(14.5, 1.45, -20, 6.8, 2.9, 2.7, contRust);
+    addStaticBox(-4.0, 0.65, 11, 3.6, 1.3, 1.0, cobbleCoverMat);
+    addStaticBox(4.0, 0.65, 11, 3.6, 1.3, 1.0, cobbleCoverMat);
+    addStaticBox(0, 0.6, 6.5, 2.6, 1.2, 1.0, plankMat);
 
-    // Concrete Jersey Barriers & Sandbag Bunkers
-    const barrierMat = new THREE.MeshStandardMaterial({
-      map: createConcreteTexture('#646b75', false, 2),
-      roughness: 0.85,
-    });
-    const sandbagMat = new THREE.MeshStandardMaterial({
-      map: createConcreteTexture('#8c7a5b', false, 2),
-      roughness: 0.92,
-    });
+    addStaticBox(-12, 1.5, -4, 3.0, 3.0, 6.0, cobbleCoverMat);
+    addStaticBox(12.5, 1.5, -7, 3.0, 3.0, 6.0, plankMat);
+    addStaticBox(-5.5, 0.75, -1, 3.2, 1.5, 1.1, cobbleCoverMat);
+    addStaticBox(5.5, 0.75, -1, 3.2, 1.5, 1.1, cobbleCoverMat);
+    addStaticBox(0, 1.2, -11, 4.2, 2.4, 1.6, cobbleCoverMat);
 
-    addStaticBox(-4.2, 0.65, 11, 3.6, 1.3, 0.9, barrierMat);
-    addStaticBox(4.2, 0.65, 11, 3.6, 1.3, 0.9, barrierMat);
-    addStaticBox(0, 0.55, 6.5, 2.6, 1.1, 0.9, sandbagMat);
+    addStaticBox(0, 1.0, -26, 14, 2.0, 5.0, grassBlockMats);
+    addStaticBox(-16, 1.0, -20, 6, 2.0, 4.0, grassBlockMats);
+    addStaticBox(15, 1.0, -20, 6, 2.0, 4.0, grassBlockMats);
 
-    addStaticBox(-5.5, 0.75, -1, 3.4, 1.5, 1.0, barrierMat);
-    addStaticBox(5.5, 0.75, -1, 3.4, 1.5, 1.0, sandbagMat);
-    addStaticBox(0, 1.2, -11, 4.4, 2.4, 1.6, barrierMat);
+    const logMat = new THREE.MeshStandardMaterial({ map: createOakLogTex(), roughness: 0.9 });
+    const leavesMat = new THREE.MeshStandardMaterial({ map: createLeavesTex(), roughness: 0.9 });
 
-    // North Sniper Platform / Watchtower Base
-    addStaticBox(0, 1.0, -26, 14, 2.0, 5.0, barrierMat);
+    const addVoxelTree = (tx, tz) => {
+      addStaticBox(tx, 2.0, tz, 1.0, 4.0, 1.0, logMat);
+      const canopy1 = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.0, 3.8), leavesMat);
+      canopy1.position.set(tx, 4.5, tz);
+      canopy1.castShadow = true;
+      canopy1.receiveShadow = true;
+      scene.add(canopy1);
+      shootableStaticMeshes.push(canopy1);
 
-    // Realistic Pine Trees
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.95 });
-    const pineMat = new THREE.MeshStandardMaterial({ color: 0x2c4c28, roughness: 0.9 });
-    const addPineTree = (tx, tz) => {
-      addStaticBox(tx, 1.6, tz, 0.55, 3.2, 0.55, trunkMat);
-      for (let i = 0; i < 3; i++) {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.1 - i * 0.45, 2.4, 8), pineMat);
-        cone.position.set(tx, 3.2 + i * 1.35, tz);
-        cone.castShadow = true;
-        cone.receiveShadow = true;
-        scene.add(cone);
-        shootableStaticMeshes.push(cone);
-      }
+      const canopy2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 2.2), leavesMat);
+      canopy2.position.set(tx, 6.0, tz);
+      canopy2.castShadow = true;
+      scene.add(canopy2);
+      shootableStaticMeshes.push(canopy2);
     };
 
-    addPineTree(-21, 7);
-    addPineTree(21, 7);
-    addPineTree(-22, -14);
-    addPineTree(22, -14);
+    addVoxelTree(-20, 6);
+    addVoxelTree(20, 6);
+    addVoxelTree(-21, -15);
+    addVoxelTree(21, -15);
 
-    // Knockable Military Supply Crates
-    const crateMat = new THREE.MeshStandardMaterial({
-      map: createWoodCrateTexture(),
-      roughness: 0.78,
-    });
+    const crateMat = new THREE.MeshStandardMaterial({ map: createWoodPlankTex(1, 1), roughness: 0.8 });
     const addCrateStack = (baseX, baseZ, rows = 2) => {
-      const size = 0.9;
+      const size = 0.95;
       for (let r = 0; r < rows; r++) {
         const count = rows - r;
         for (let c = 0; c < count; c++) {
@@ -326,40 +278,29 @@ export class ArenaBuilder {
     addCrateStack(-8, -14, 2);
     addCrateStack(8, -14, 2);
 
-    // Explosive Red Fuel Barrels
-    const barrelBodyMat = new THREE.MeshStandardMaterial({
-      color: 0xb91c1c,
-      roughness: 0.42,
-      metalness: 0.55,
-    });
-    const barrelBandMat = new THREE.MeshStandardMaterial({
-      color: 0xfacc15,
-      roughness: 0.5,
-      metalness: 0.3,
-    });
-    const addExplosiveBarrel = (x, z) => {
-      const group = new THREE.Group();
-      group.position.set(x, 0.65, z);
+    const tntSideMat = new THREE.MeshStandardMaterial({ map: createTntSideTex(), roughness: 0.65 });
+    const tntTopMat = new THREE.MeshStandardMaterial({ map: createTntTopTex(), roughness: 0.7 });
+    const tntMaterials = [tntSideMat, tntSideMat, tntTopMat, tntTopMat, tntSideMat, tntSideMat];
 
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.3, 18), barrelBodyMat.clone());
+    const addTntBlock = (x, z) => {
+      const group = new THREE.Group();
+      group.position.set(x, 0.55, z);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), tntMaterials);
       body.castShadow = true;
       body.receiveShadow = true;
       group.add(body);
-
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.2, 18), barrelBandMat);
-      group.add(band);
-
       scene.add(group);
+
       const barrelObj = { group, hitMesh: body, alive: true, respawnTimer: 0 };
       body.userData.barrel = barrelObj;
       barrels.push(barrelObj);
     };
 
-    addExplosiveBarrel(-3.5, 0.2);
-    addExplosiveBarrel(3.5, 0.2);
-    addExplosiveBarrel(-9.5, -6.5);
-    addExplosiveBarrel(9.5, -6.5);
-    addExplosiveBarrel(0, -16.5);
+    addTntBlock(-3.5, 0.2);
+    addTntBlock(3.5, 0.2);
+    addTntBlock(-9.5, -6.5);
+    addTntBlock(9.5, -6.5);
+    addTntBlock(0, -16.5);
 
     return { colliders, shootableStaticMeshes, physicsCrates, barrels };
   }

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 /**
- * 3D First-Person Multi-Weapon Viewmodel (M416, AKM, S12K, AWM).
+ * 3D First-Person Minecraft Voxel Weapon Viewmodel
+ * (Diamond Sword, Bow, Crossbow, Trident).
  */
 export class WeaponViewmodel {
   constructor(camera) {
@@ -10,23 +11,23 @@ export class WeaponViewmodel {
     this.root.add(this.gunGroup);
     camera.add(this.root);
 
-    this.hipPos = new THREE.Vector3(0.24, -0.22, -0.44);
-    this.adsPos = new THREE.Vector3(0.0, -0.105, -0.34);
+    this.hipPos = new THREE.Vector3(0.26, -0.22, -0.44);
+    this.adsPos = new THREE.Vector3(0.0, -0.11, -0.34);
     this.currentPos = this.hipPos.clone();
     this.adsFactor = 0;
 
     this.recoilZ = 0;
     this.recoilPitch = 0;
+    this.swingTimer = 0;
     this.swayTime = 0;
     this.flashTimer = 0;
     this.isReloading = false;
-    this.currentWeaponId = 'm416';
+    this.currentWeaponId = 'sword';
 
-    this.magazine = null;
     this.muzzleFlashMesh = null;
     this.muzzleLight = null;
 
-    this.setWeapon('m416');
+    this.setWeapon('sword');
   }
 
   setWeapon(weaponId) {
@@ -38,125 +39,149 @@ export class WeaponViewmodel {
   }
 
   _buildWeapon(id) {
-    const gunMetal = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.4, metalness: 0.78 });
-    const darkPolymer = new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.8, metalness: 0.15 });
-    const accentMetal = new THREE.MeshStandardMaterial({ color: 0x3b4452, roughness: 0.35, metalness: 0.85 });
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c4a26, roughness: 0.72, metalness: 0.1 });
-    const oliveMat = new THREE.MeshStandardMaterial({ color: 0x3f4f36, roughness: 0.65, metalness: 0.25 });
-    const tritiumMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.85 });
+    const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a1e, roughness: 0.9 });
+    const diamondMat = new THREE.MeshStandardMaterial({
+      color: 0x2dd4bf,
+      emissive: 0x0d9488,
+      emissiveIntensity: 0.25,
+      roughness: 0.25,
+      metalness: 0.4,
+    });
+    const prismarineMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.3,
+      roughness: 0.3,
+      metalness: 0.5,
+    });
+    const stringMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4, metalness: 0.7 });
 
-    const isAKM = id === 'akm';
-    const isShotgun = id === 's12k';
-    const isSniper = id === 'awm';
+    let muzzlePos = new THREE.Vector3(0, 0.05, -0.55);
 
-    const bodyMat = isSniper ? oliveMat : gunMetal;
-    const furnitureMat = isAKM ? woodMat : isSniper ? oliveMat : darkPolymer;
+    if (id === 'sword') {
+      // Hilt & Pommel
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.14, 0.045), darkWoodMat);
+      handle.position.set(0, -0.06, 0.05);
+      this.gunGroup.add(handle);
 
-    // Receiver
-    const receiverLen = isSniper ? 0.38 : isShotgun ? 0.28 : 0.32;
-    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.085, receiverLen), bodyMat);
-    this.gunGroup.add(receiver);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.055), diamondMat);
+      guard.position.set(0, 0.02, 0.02);
+      this.gunGroup.add(guard);
 
-    // Top Rail
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.014, receiverLen), accentMetal);
-    rail.position.set(0, 0.052, -0.01);
-    this.gunGroup.add(rail);
+      // Blocky Diamond Blade
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.46, 0.028), diamondMat);
+      blade.position.set(0, 0.26, -0.08);
+      blade.rotation.x = -0.35;
+      this.gunGroup.add(blade);
 
-    // Handguard
-    const hgLen = isSniper ? 0.28 : isShotgun ? 0.22 : 0.24;
-    const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.062, hgLen), furnitureMat);
-    handguard.position.set(0, 0.015, -receiverLen / 2 - hgLen / 2 + 0.03);
-    this.gunGroup.add(handguard);
+      muzzlePos.set(0, 0.25, -0.25);
+    } else if (id === 'bow') {
+      // Curved blocky Minecraft Bow
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.18, 0.045), woodMat);
+      grip.position.set(0, 0, -0.05);
+      this.gunGroup.add(grip);
 
-    // Barrel
-    const barrelLen = isSniper ? 0.48 : isShotgun ? 0.26 : 0.32;
-    const barrelRadius = isShotgun ? 0.017 : 0.011;
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(barrelRadius, barrelRadius, barrelLen, 12), accentMetal);
-    barrel.rotation.x = Math.PI / 2;
-    const barrelZ = -receiverLen / 2 - hgLen + 0.03 - barrelLen / 2 + 0.12;
-    barrel.position.set(0, 0.022, barrelZ);
-    this.gunGroup.add(barrel);
+      const topLimb = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.04), darkWoodMat);
+      topLimb.position.set(0, 0.16, 0.02);
+      topLimb.rotation.x = 0.45;
+      this.gunGroup.add(topLimb);
 
-    // Muzzle Brake / Suppressor
-    const muzzleZ = barrelZ - barrelLen / 2 - 0.02;
-    const muzzle = new THREE.Mesh(
-      new THREE.CylinderGeometry(isSniper ? 0.02 : 0.016, 0.015, isSniper ? 0.12 : 0.05, 12),
-      gunMetal
-    );
-    muzzle.rotation.x = Math.PI / 2;
-    muzzle.position.set(0, 0.022, muzzleZ);
-    this.gunGroup.add(muzzle);
+      const botLimb = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.04), darkWoodMat);
+      botLimb.position.set(0, -0.16, 0.02);
+      botLimb.rotation.x = -0.45;
+      this.gunGroup.add(botLimb);
 
-    // Stock
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.09, 0.22), furnitureMat);
-    stock.position.set(0, -0.005, receiverLen / 2 + 0.1);
-    this.gunGroup.add(stock);
+      const bowstring = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.46, 0.01), stringMat);
+      bowstring.position.set(0, 0, 0.09);
+      this.gunGroup.add(bowstring);
 
-    // Grip
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.11, 0.048), isAKM ? woodMat : darkPolymer);
-    grip.position.set(0, -0.075, 0.09);
-    grip.rotation.x = 0.28;
-    this.gunGroup.add(grip);
+      // Nocked Arrow
+      const arrow = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.024, 0.42), woodMat);
+      arrow.position.set(0, 0.02, -0.12);
+      this.gunGroup.add(arrow);
 
-    // Magazine
-    const magH = isSniper ? 0.08 : isShotgun ? 0.15 : 0.14;
-    const magW = isShotgun ? 0.046 : 0.036;
-    this.magazine = new THREE.Mesh(new THREE.BoxGeometry(magW, magH, 0.062), isAKM ? woodMat : accentMetal);
-    this.magazine.position.set(0, -0.09, -0.05);
-    this.magazine.rotation.x = isAKM ? -0.32 : -0.15;
-    this.gunGroup.add(this.magazine);
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.07), ironMat);
+      tip.position.set(0, 0.02, -0.34);
+      this.gunGroup.add(tip);
 
-    // Sights or 8x Scope (AWM)
-    if (isSniper) {
-      const scopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.02, 0.26, 14), gunMetal);
-      scopeTube.rotation.x = Math.PI / 2;
-      scopeTube.position.set(0, 0.095, -0.04);
-      this.gunGroup.add(scopeTube);
+      muzzlePos.set(0, 0.02, -0.38);
+    } else if (id === 'crossbow') {
+      // Horizontal Crossbow Stock + Prod
+      const stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.065, 0.44), darkWoodMat);
+      stock.position.set(0, 0, -0.05);
+      this.gunGroup.add(stock);
 
-      const scopeBell = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.022, 0.07, 14), gunMetal);
-      scopeBell.rotation.x = Math.PI / 2;
-      scopeBell.position.set(0, 0.095, -0.19);
-      this.gunGroup.add(scopeBell);
+      const prodLeft = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 0.04), ironMat);
+      prodLeft.position.set(-0.12, 0.02, -0.22);
+      prodLeft.rotation.y = 0.28;
+      this.gunGroup.add(prodLeft);
+
+      const prodRight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 0.04), ironMat);
+      prodRight.position.set(0.12, 0.02, -0.22);
+      prodRight.rotation.y = -0.28;
+      this.gunGroup.add(prodRight);
+
+      const string = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.01, 0.01), stringMat);
+      string.position.set(0, 0.02, -0.14);
+      this.gunGroup.add(string);
+
+      const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, 0.32), diamondMat);
+      bolt.position.set(0, 0.04, -0.16);
+      this.gunGroup.add(bolt);
+
+      muzzlePos.set(0, 0.04, -0.36);
     } else {
-      const rearLeft = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.024, 0.018), gunMetal);
-      rearLeft.position.set(-0.013, 0.088, 0.11);
-      this.gunGroup.add(rearLeft);
+      // Minecraft Trident
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.72), prismarineMat);
+      shaft.position.set(0, 0.02, -0.15);
+      this.gunGroup.add(shaft);
 
-      const rearRight = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.024, 0.018), gunMetal);
-      rearRight.position.set(0.013, 0.088, 0.11);
-      this.gunGroup.add(rearRight);
+      const crossbar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.035, 0.045), ironMat);
+      crossbar.position.set(0, 0.02, -0.48);
+      this.gunGroup.add(crossbar);
 
-      const frontPost = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.036, 0.014), gunMetal);
-      frontPost.position.set(0, 0.084, -0.34);
-      this.gunGroup.add(frontPost);
+      for (const px of [-0.075, 0, 0.075]) {
+        const prong = new THREE.Mesh(
+          new THREE.BoxGeometry(0.025, 0.025, px === 0 ? 0.22 : 0.17),
+          diamondMat
+        );
+        prong.position.set(px, 0.02, px === 0 ? -0.59 : -0.56);
+        this.gunGroup.add(prong);
+      }
 
-      const frontDot = new THREE.Mesh(new THREE.SphereGeometry(0.0038, 8, 8), tritiumMat);
-      frontDot.position.set(0, 0.102, -0.335);
-      this.gunGroup.add(frontDot);
+      muzzlePos.set(0, 0.02, -0.68);
     }
 
-    // Muzzle flash
     this.muzzleFlashMesh = new THREE.Mesh(
-      new THREE.OctahedronGeometry(isShotgun ? 0.12 : 0.085, 0),
-      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.92 })
+      new THREE.BoxGeometry(0.09, 0.09, 0.09),
+      new THREE.MeshBasicMaterial({
+        color: id === 'sword' || id === 'trident' ? 0x2dd4bf : 0xfde047,
+        transparent: true,
+        opacity: 0.9,
+      })
     );
-    this.muzzleFlashMesh.position.set(0, 0.022, muzzleZ - 0.06);
+    this.muzzleFlashMesh.position.copy(muzzlePos);
     this.muzzleFlashMesh.visible = false;
     this.gunGroup.add(this.muzzleFlashMesh);
 
-    this.muzzleLight = new THREE.PointLight(0xffb703, 0, 8);
-    this.muzzleLight.position.set(0, 0.05, muzzleZ - 0.1);
+    this.muzzleLight = new THREE.PointLight(id === 'sword' ? 0x2dd4bf : 0xffb703, 0, 7);
+    this.muzzleLight.position.copy(muzzlePos);
     this.gunGroup.add(this.muzzleLight);
   }
 
   triggerFire() {
-    this.recoilZ = 0.07;
-    this.recoilPitch = 0.085;
-    this.flashTimer = 0.055;
+    if (this.currentWeaponId === 'sword') {
+      this.swingTimer = 0.26;
+    } else {
+      this.recoilZ = 0.07;
+      this.recoilPitch = 0.08;
+    }
+    this.flashTimer = 0.06;
     this.muzzleFlashMesh.visible = true;
     this.muzzleFlashMesh.rotation.z = Math.random() * Math.PI;
-    this.muzzleFlashMesh.scale.setScalar(0.85 + Math.random() * 0.45);
-    this.muzzleLight.intensity = 4.5;
+    this.muzzleLight.intensity = 3.5;
   }
 
   startReload() {
@@ -165,7 +190,6 @@ export class WeaponViewmodel {
 
   stopReload() {
     this.isReloading = false;
-    if (this.magazine) this.magazine.position.set(0, -0.09, -0.05);
   }
 
   getMuzzleWorldPosition(target = new THREE.Vector3()) {
@@ -188,34 +212,35 @@ export class WeaponViewmodel {
     this.recoilZ += (0 - this.recoilZ) * Math.min(1, dt * 18);
     this.recoilPitch += (0 - this.recoilPitch) * Math.min(1, dt * 15);
 
+    let swingPitch = 0;
+    let swingRoll = 0;
+    let swingZ = 0;
+    if (this.swingTimer > 0) {
+      this.swingTimer = Math.max(0, this.swingTimer - dt);
+      const s = Math.sin((this.swingTimer / 0.26) * Math.PI);
+      swingPitch = -0.95 * s;
+      swingRoll = 0.65 * s;
+      swingZ = -0.14 * s;
+    }
+
     this.root.position.set(
       this.currentPos.x + swayX,
       this.currentPos.y - swayY,
-      this.currentPos.z + this.recoilZ
+      this.currentPos.z + this.recoilZ + swingZ
     );
 
     let reloadRoll = 0;
     let reloadPitch = 0;
     let reloadDropY = 0;
-    if (this.isReloading && this.magazine) {
-      const t = reloadElapsedRatio;
-      const tilt = Math.sin(Math.min(1, t) * Math.PI);
+    if (this.isReloading) {
+      const tilt = Math.sin(Math.min(1, reloadElapsedRatio) * Math.PI);
       reloadRoll = 0.55 * tilt;
       reloadPitch = -0.35 * tilt;
       reloadDropY = -0.06 * tilt;
-
-      if (t < 0.45) {
-        this.magazine.position.y = -0.09 - (t / 0.45) * 0.22;
-      } else if (t < 0.85) {
-        const insertT = (t - 0.45) / 0.4;
-        this.magazine.position.y = -0.31 + insertT * 0.22;
-      } else {
-        this.magazine.position.y = -0.09;
-      }
     }
 
     this.gunGroup.position.y = reloadDropY;
-    this.gunGroup.rotation.set(this.recoilPitch + reloadPitch, 0, reloadRoll);
+    this.gunGroup.rotation.set(this.recoilPitch + reloadPitch + swingPitch, 0, reloadRoll + swingRoll);
 
     if (this.flashTimer > 0) {
       this.flashTimer -= dt;
